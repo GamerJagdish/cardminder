@@ -27,6 +27,13 @@ class ShaderBackgroundView extends StatefulWidget {
   State<ShaderBackgroundView> createState() => _ShaderBackgroundViewState();
 }
 
+/// How long the shader clock runs before it starts again from zero.
+///
+/// None of the shaders loop seamlessly, so the picture jumps when the clock
+/// wraps. An hour keeps that jump rare while uTime stays small enough for
+/// 32-bit float precision.
+const _shaderTimeLoop = Duration(hours: 1);
+
 class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _timeController;
@@ -38,7 +45,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _timeController = AnimationController(
-      duration: const Duration(seconds: 120),
+      duration: _shaderTimeLoop,
       vsync: this,
     );
 
@@ -149,7 +156,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
             return CustomPaint(
               painter: _ShaderPainter(
                 program: _currentProgram!,
-                time: _timeController.value * 120.0,
+                time: _timeController.value * _shaderTimeLoop.inSeconds,
                 preset: widget.preset,
               ),
               size: Size.infinite,
