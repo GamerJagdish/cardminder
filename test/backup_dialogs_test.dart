@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:cardminder/models/app_settings.dart';
+import 'package:cardminder/services/backup_crypto.dart';
 import 'package:cardminder/services/backup_service.dart';
 import 'package:cardminder/theme/app_theme.dart';
 import 'package:cardminder/widgets/backup_dialogs.dart';
@@ -164,6 +166,60 @@ void main() {
 
       expect(result, 'correct horse 42');
       expect(find.byType(SetBackupPasswordDialog), findsNothing);
+    });
+  });
+
+  group('UnlockBackupPasswordDialog', () {
+    testWidgets('unlocks a backup made with an old 4-digit PIN', (
+      tester,
+    ) async {
+      final payload = jsonEncode({
+        'app': 'CardMinder',
+        'version': 2,
+        'exportDate': '2026-02-01T10:00:00.000',
+        'cards': [],
+        'settings': AppSettings(userName: 'Sam').toJson(),
+      });
+      final file = await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('unlock_test');
+        return File('${dir.path}/old.cmbk')
+          ..writeAsStringSync(BackupCrypto.encrypt(payload, '1234'));
+      });
+
+      BackupData? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  result = await showDialog<BackupData>(
+                    context: context,
+                    builder: (_) => UnlockBackupPasswordDialog(file: file!),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField), '1234');
+      await tester.tap(find.text('Unlock'));
+
+      // Decryption runs in a background isolate, so wait for it for real.
+      for (var i = 0; i < 100 && result == null; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+      }
+
+      expect(result?.settings.userName, 'Sam');
     });
   });
 }
