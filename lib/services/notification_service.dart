@@ -320,22 +320,16 @@ class NotificationService {
       if (!_isReminderEnabled(settings, daysBefore)) continue;
       final notificationId = reminderId(cardIndex, i);
 
-      final reminderDate =
-          deactivationDate.subtract(Duration(days: daysBefore));
-      // Schedule for 9:00 AM on the reminder day
-      final morningReminder = DateTime(
-        reminderDate.year,
-        reminderDate.month,
-        reminderDate.day,
+      // Fire at 9:00 AM local time on the reminder day; skip passed ones.
+      final reminderDate = DateTime(
+        deactivationDate.year,
+        deactivationDate.month,
+        deactivationDate.day - daysBefore,
         9,
-        0,
       );
 
-      final targetDate =
-          morningReminder.isAfter(now) ? morningReminder : reminderDate;
-
-      if (targetDate.isAfter(now)) {
-        final scheduledTZDate = tz.TZDateTime.from(targetDate, tz.local);
+      if (reminderDate.isAfter(now)) {
+        final scheduledTZDate = tz.TZDateTime.from(reminderDate, tz.local);
         final notificationBody =
             '$daysBefore day${daysBefore == 1 ? '' : 's'} left until deactivation';
 
