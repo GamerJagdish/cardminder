@@ -57,6 +57,18 @@ void main() {
       );
     });
 
+    test('every wrong PIN on a legacy backup is reported as wrong', () {
+      for (var i = 0; i < 10000; i++) {
+        final pin = i.toString().padLeft(4, '0');
+        if (pin == '1234') continue;
+        expect(
+          () => BackupCrypto.decrypt(legacyBackup, pin),
+          throwsA(isA<BackupDecryptionException>()),
+          reason: 'PIN $pin',
+        );
+      }
+    });
+
     test('content without a backup header is rejected', () {
       expect(
         () => BackupCrypto.decrypt('hello', '1234'),

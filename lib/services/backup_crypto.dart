@@ -88,7 +88,17 @@ class BackupCrypto {
         sha256.convert(utf8.encode('$pin:CardMinder_Salt_2026!')).bytes;
     final key = enc.Key(Uint8List.fromList(keyBytes));
     final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
-    return encrypter.decrypt64(body, iv: enc.IV.fromUtf8('CM_IV_16_BYTES!!'));
+    final bytes = encrypter.decryptBytes(
+      enc.Encrypted.fromBase64(body),
+      iv: enc.IV.fromUtf8('CM_IV_16_BYTES!!'),
+    );
+    // The legacy format has no integrity check, so a wrong PIN can still
+    // "decrypt". Strict UTF-8 plus a JSON object check catches that.
+    final text = utf8.decode(bytes);
+    if (!text.trimLeft().startsWith('{')) {
+      throw const FormatException('Legacy backup did not decrypt to JSON.');
+    }
+    return text;
   }
 
   static Uint8List _deriveKey(String pin, Uint8List salt) {
