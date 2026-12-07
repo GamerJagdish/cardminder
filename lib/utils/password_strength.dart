@@ -84,6 +84,9 @@ class PasswordStrength {
     '7': 't',
   };
 
+  /// Number of characters as people see them, so an emoji counts once.
+  static int characterCount(String password) => password.runes.length;
+
   /// Estimated seconds needed to guess the password.
   final double secondsToCrack;
 
@@ -94,7 +97,9 @@ class PasswordStrength {
 
     // log10 of the number of possible passwords, so long ones can't overflow.
     final log10Combinations =
-        password.length * math.log(_characterSetSize(password)) / math.ln10;
+        characterCount(password) *
+        math.log(_characterSetSize(password)) /
+        math.ln10;
     final log10Seconds =
         log10Combinations - math.log(guessesPerSecond) / math.ln10;
     return PasswordStrength._(
@@ -143,8 +148,8 @@ class PasswordStrength {
       _undoLookAlikes(lower),
       _undoLookAlikes(trimmed),
     };
-    return candidates.any(_isCommonWordOrRepeat) ||
-        lower.split('').toSet().length == 1;
+    final isOneRepeatedCharacter = lower.runes.toSet().length == 1;
+    return isOneRepeatedCharacter || candidates.any(_isCommonWordOrRepeat);
   }
 
   static bool _isCommonWordOrRepeat(String text) {
@@ -163,13 +168,21 @@ class PasswordStrength {
   static String _undoLookAlikes(String text) =>
       text.split('').map((c) => _lookAlikes[c] ?? c).join();
 
+  /// How many different characters an attacker has to try per position,
+  /// based on the kinds of characters the password uses.
   static int _characterSetSize(String password) {
     var size = 0;
     if (password.contains(RegExp('[a-z]'))) size += 26;
     if (password.contains(RegExp('[A-Z]'))) size += 26;
     if (password.contains(RegExp('[0-9]'))) size += 10;
-    if (password.contains(RegExp(r'[ -/:-@\[-`{-~]'))) size += 33;
-    if (password.contains(RegExp(r'[^\x00-\x7F]'))) size += 100;
+    if (password.runes.any(_isAsciiSymbol)) size += 33;
+    if (password.runes.any((rune) => rune > 127)) size += 100;
     return size == 0 ? 1 : size;
+  }
+
+  /// Space and the 32 ASCII punctuation marks, like ! @ # and ~.
+  static bool _isAsciiSymbol(int rune) {
+    if (rune < 32 || rune > 126) return false;
+    return !RegExp('[a-zA-Z0-9]').hasMatch(String.fromCharCode(rune));
   }
 }

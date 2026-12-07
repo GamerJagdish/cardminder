@@ -129,7 +129,8 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
                 validator: (value) {
-                  if ((value ?? '').length < PasswordStrength.minLength) {
+                  if (PasswordStrength.characterCount(value ?? '') <
+                      PasswordStrength.minLength) {
                     return 'Use at least ${PasswordStrength.minLength} characters';
                   }
                   return null;

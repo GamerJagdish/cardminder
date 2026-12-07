@@ -54,5 +54,11 @@ void main() {
         );
       }
     });
+
+    test('counts an emoji as one character', () {
+      const emoji = '\u{1F600}';
+      expect(PasswordStrength.characterCount(emoji * 4), 4);
+      expect(PasswordStrength.of(emoji * 8).level, PasswordStrengthLevel.weak);
+    });
   });
 }
