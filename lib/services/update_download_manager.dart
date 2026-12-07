@@ -107,6 +107,10 @@ class UpdateDownloadManager extends ChangeNotifier {
         return;
       }
 
+      if (!await UpdateService.isValidApk(partialFile, release)) {
+        throw Exception('Downloaded file does not match the release');
+      }
+
       final finalFile = File(finalFilePath);
       if (await finalFile.exists()) {
         await finalFile.delete();

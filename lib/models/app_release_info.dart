@@ -7,6 +7,9 @@ class AppReleaseInfo {
   final String releaseNotes;
   final String apkFileName;
   final int apkSizeBytes;
+
+  /// Hex SHA-256 of the APK as reported by GitHub, if available.
+  final String? apkSha256;
   final DateTime? publishedAt;
 
   AppReleaseInfo({
@@ -15,6 +18,7 @@ class AppReleaseInfo {
     required this.releaseNotes,
     required this.apkFileName,
     required this.apkSizeBytes,
+    this.apkSha256,
     this.publishedAt,
   });
 

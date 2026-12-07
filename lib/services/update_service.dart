@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:github_release_apk_updater/github_release_apk_updater.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -41,17 +42,28 @@ class UpdateService {
       final dir = await getExternalStorageDirectory();
       if (dir == null) return null;
       final file = File('${dir.path}/${release.apkFileName}');
-      if (await file.exists()) {
-        final length = await file.length();
-        if (length > 1024 * 1024) {
-          if (release.apkSizeBytes <= 0 ||
-              (length - release.apkSizeBytes).abs() < 1024 * 1024) {
-            return file;
-          }
-        }
-      }
+      if (await isValidApk(file, release)) return file;
     } catch (_) {}
     return null;
+  }
+
+  /// Returns the hex checksum from a GitHub asset digest like `sha256:ab12...`.
+  static String? sha256FromDigest(String? digest) {
+    const prefix = 'sha256:';
+    if (digest == null || !digest.startsWith(prefix)) return null;
+    return digest.substring(prefix.length);
+  }
+
+  /// Whether [file] matches the release APK: the size must match exactly, and
+  /// so must the SHA-256 checksum when GitHub provides one.
+  static Future<bool> isValidApk(File file, AppReleaseInfo release) async {
+    if (!await file.exists()) return false;
+    if (await file.length() != release.apkSizeBytes) return false;
+
+    final expectedSha256 = release.apkSha256;
+    if (expectedSha256 == null) return true;
+    final actualSha256 = await sha256.bind(file.openRead()).first;
+    return actualSha256.toString() == expectedSha256.toLowerCase();
   }
 
   /// Cleans up any older APK files except the one specified.
@@ -186,6 +198,7 @@ class UpdateService {
           releaseNotes: body,
           apkFileName: apkFileName,
           apkSizeBytes: apkSizeBytes,
+          apkSha256: sha256FromDigest(targetAsset['digest'] as String?),
           publishedAt: publishedAt,
         );
       }
