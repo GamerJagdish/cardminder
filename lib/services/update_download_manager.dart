@@ -14,6 +14,9 @@ class UpdateDownloadManager extends ChangeNotifier {
   double progress = 0.0;
   String statusText = '';
   String? downloadedApkPath;
+
+  /// User-facing message for the last failed download, if any.
+  String? errorMessage;
   HttpClient? _currentClient;
   DateTime _lastNotificationTime = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -32,6 +35,7 @@ class UpdateDownloadManager extends ChangeNotifier {
     progress = 0.0;
     statusText = 'Preparing download...';
     downloadedApkPath = null;
+    errorMessage = null;
     notifyListeners();
 
     final client = HttpClient()..userAgent = 'CardMinder-App';
@@ -129,6 +133,7 @@ class UpdateDownloadManager extends ChangeNotifier {
         filePath: finalFilePath,
       );
     } catch (e) {
+      debugPrint('Update download failed: $e');
       try {
         await sink?.close();
       } catch (_) {}
@@ -136,7 +141,8 @@ class UpdateDownloadManager extends ChangeNotifier {
       if (isStale()) return;
 
       isDownloading = false;
-      statusText = 'Download error: $e';
+      statusText = '';
+      errorMessage = 'Download failed. Check your connection and try again.';
       notifyListeners();
       await NotificationService.cancelUpdateNotification();
     } finally {

@@ -84,6 +84,29 @@ void main() {
       UpdateDownloadManager.instance.progress = 0.0;
       UpdateDownloadManager.instance.statusText = '';
       UpdateDownloadManager.instance.downloadedApkPath = null;
+      UpdateDownloadManager.instance.errorMessage = null;
+    });
+
+    testWidgets('shows the download error message after a failed download',
+        (WidgetTester tester) async {
+      UpdateDownloadManager.instance.errorMessage = 'Download failed.';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: UpdateScreen(
+              release: release,
+              updater: GithubReleaseApkUpdater(),
+              currentVersion: '1.2.4',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download failed.'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
     });
 
     testWidgets('renders initial UpdateScreen dialog with Download and Close buttons',
