@@ -193,6 +193,11 @@ class CardNotifier extends Notifier<CardState> {
     _syncExternalServices(updatedList);
   }
 
+  /// Rebuilds the state so day counts are recalculated for today's date.
+  void refreshDayCounts() {
+    state = state.copyWith();
+  }
+
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
   }

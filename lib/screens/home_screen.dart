@@ -22,7 +22,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   int _currentPage = 0;
   int _selectedTab = 0;
   late PageController _pageController;
@@ -30,6 +31,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   StreamSubscription<Uri?>? _widgetClickSubscription;
   StreamSubscription<String>? _notificationClickSubscription;
   Timer? _deferredTasksTimer;
+  Timer? _midnightTimer;
+  DateTime _lastRefreshDay = _today();
 
   @override
   void initState() {
@@ -41,6 +44,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _initWidgetLaunchHandling();
     _initNotificationLaunchHandling();
     _initDeferredBackgroundTasks();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnightRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshIfNewDay();
+    }
+  }
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  void _scheduleMidnightRefresh() {
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    _midnightTimer?.cancel();
+    _midnightTimer = Timer(nextMidnight.difference(now), () {
+      _refreshIfNewDay();
+      _scheduleMidnightRefresh();
+    });
+  }
+
+  /// Day counts, logs and reminders depend on the date, so refresh them
+  /// once the app is used on a new day.
+  void _refreshIfNewDay() {
+    final today = _today();
+    if (!mounted || today == _lastRefreshDay) return;
+    _lastRefreshDay = today;
+    ref.read(cardNotifierProvider.notifier).refreshDayCounts();
+    _refreshDateDependentServices();
+  }
+
+  /// Updates the notification logs, home screen widget and scheduled
+  /// reminders for the current cards.
+  Future<void> _refreshDateDependentServices() async {
+    final cards = ref.read(cardNotifierProvider).cards;
+
+    try {
+      await ref
+          .read(notificationLogNotifierProvider.notifier)
+          .updateLogsForCards(cards);
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    try {
+      await WidgetService.updateHomeWidget(cards);
+      await NotificationService.syncCardNotifications(cards);
+    } catch (_) {}
   }
 
   void _initNotificationLaunchHandling() {
@@ -63,20 +119,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // smoothly before executing non-urgent background maintenance.
     _deferredTasksTimer = Timer(const Duration(milliseconds: 1200), () async {
       if (!mounted) return;
-      final cards = ref.read(cardNotifierProvider).cards;
-
-      try {
-        await ref
-            .read(notificationLogNotifierProvider.notifier)
-            .updateLogsForCards(cards);
-      } catch (_) {}
-
+      await _refreshDateDependentServices();
       if (!mounted) return;
 
       try {
-        await WidgetService.updateHomeWidget(cards);
         await NotificationService.requestPermissions();
-        await NotificationService.syncCardNotifications(cards);
         await UpdateService.cleanupOldApks();
       } catch (_) {}
     });
@@ -164,7 +211,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _deferredTasksTimer?.cancel();
+    _midnightTimer?.cancel();
     _widgetClickSubscription?.cancel();
     _notificationClickSubscription?.cancel();
     _pageController.dispose();
