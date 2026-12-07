@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_theme.dart';
@@ -54,7 +53,10 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
 
       // The app always has published releases, so an empty first page means
       // the request failed, most likely because there's no internet.
-      if (items.isEmpty) throw const SocketException('No releases returned');
+      if (items.isEmpty) {
+        _showLoadError();
+        return;
+      }
 
       if (mounted) {
         setState(() {
@@ -64,15 +66,18 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
           _isLoading = false;
         });
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage =
-              'Unable to load changelog. Please check your internet connection.';
-          _isLoading = false;
-        });
-      }
+    } catch (_) {
+      _showLoadError();
     }
+  }
+
+  void _showLoadError() {
+    if (!mounted) return;
+    setState(() {
+      _errorMessage =
+          'Unable to load changelog. Please check your internet connection.';
+      _isLoading = false;
+    });
   }
 
   Future<void> _loadMore() async {
@@ -242,17 +247,7 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
                               ),
                             ),
                           )
-                        : _displayedReleases.isEmpty
-                            ? const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(40),
-                                  child: Text(
-                                    'No release notes found.',
-                                    style: TextStyle(color: AppTheme.textMuted),
-                                  ),
-                                ),
-                              )
-                            : ClipRRect(
+                        : ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
                                 child: Stack(
                                   children: [
