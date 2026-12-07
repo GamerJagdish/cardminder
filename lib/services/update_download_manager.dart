@@ -144,7 +144,7 @@ class UpdateDownloadManager extends ChangeNotifier {
       statusText = '';
       errorMessage = 'Download failed. Check your connection and try again.';
       notifyListeners();
-      await NotificationService.cancelUpdateNotification();
+      await NotificationService.cancelDownloadProgressNotification();
     } finally {
       client.close(force: true);
       if (identical(_currentClient, client)) _currentClient = null;
@@ -159,7 +159,7 @@ class UpdateDownloadManager extends ChangeNotifier {
     _currentClient?.close(force: true);
     _currentClient = null;
     notifyListeners();
-    NotificationService.cancelUpdateNotification();
+    NotificationService.cancelDownloadProgressNotification();
   }
 
   static Future<void> _deleteQuietly(File file) async {

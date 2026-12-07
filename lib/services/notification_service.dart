@@ -148,6 +148,12 @@ class NotificationService {
         }
       }
     } catch (_) {}
+
+    // Downloads run inside the app process, so a progress notification that
+    // is still showing at startup was left behind by a killed process.
+    try {
+      await _notificationsPlugin.cancel(id: downloadProgressNotificationId);
+    } catch (_) {}
   }
 
   static const String _installApkPrefix = 'install_apk:';
@@ -164,7 +170,11 @@ class NotificationService {
     }
   }
 
+  /// "Update ready to install" notification.
   static const int updateNotificationId = 77777;
+
+  /// Ongoing "Downloading" progress notification.
+  static const int downloadProgressNotificationId = 77778;
 
   static Future<void> showDownloadProgressNotification({
     required String versionName,
@@ -187,7 +197,7 @@ class NotificationService {
     );
 
     await _notificationsPlugin.show(
-      id: updateNotificationId,
+      id: downloadProgressNotificationId,
       title: 'Downloading CardMinder v$versionName',
       body: progressText,
       notificationDetails: NotificationDetails(android: androidDetails),
@@ -199,6 +209,7 @@ class NotificationService {
     required String filePath,
   }) async {
     await init();
+    await cancelDownloadProgressNotification();
     const androidDetails = AndroidNotificationDetails(
       'cardminder_updates',
       'App Updates',
@@ -220,10 +231,10 @@ class NotificationService {
     );
   }
 
-  static Future<void> cancelUpdateNotification() async {
+  static Future<void> cancelDownloadProgressNotification() async {
     if (!_isInitialized) return;
     try {
-      await _notificationsPlugin.cancel(id: updateNotificationId);
+      await _notificationsPlugin.cancel(id: downloadProgressNotificationId);
     } catch (_) {}
   }
 
