@@ -210,10 +210,12 @@ class NotificationService {
   }) async {
     await init();
     await cancelDownloadProgressNotification();
+    // Own channel: Android fixes a channel's importance when it is created,
+    // and the progress channel is low importance, which made this one silent.
     const androidDetails = AndroidNotificationDetails(
-      'cardminder_updates',
-      'App Updates',
-      channelDescription: 'Notifications for app updates and downloads',
+      'cardminder_update_ready',
+      'Update Ready',
+      channelDescription: 'Notifies you when a downloaded update can be installed',
       importance: Importance.high,
       priority: Priority.high,
       showProgress: false,
