@@ -83,16 +83,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Updates the notification logs, home screen widget and scheduled
   /// reminders for the current cards.
   Future<void> _refreshDateDependentServices() async {
-    final cards = ref.read(cardNotifierProvider).cards;
-
     try {
       await ref
           .read(notificationLogNotifierProvider.notifier)
-          .updateLogsForCards(cards);
+          .updateLogsForCards(ref.read(cardNotifierProvider).cards);
     } catch (_) {}
 
     if (!mounted) return;
 
+    // Read the cards again: they may have changed while the logs updated.
+    final cards = ref.read(cardNotifierProvider).cards;
     try {
       await WidgetService.updateHomeWidget(cards);
       await NotificationService.syncCardNotifications(cards);
