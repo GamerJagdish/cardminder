@@ -1,6 +1,7 @@
 package com.gamerjagdish.cardminder
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -14,12 +15,8 @@ import java.io.IOException
 object BackupFolderAccess {
 
     /** True when the app still holds write access and the folder still exists. */
-    fun canWrite(context: Context, treeUri: Uri): Boolean {
-        val hasGrant = context.contentResolver.persistedUriPermissions.any {
-            it.uri == treeUri && it.isWritePermission
-        }
-        if (!hasGrant) return false
-
+    fun canWrite(context: Context, folder: Uri): Boolean {
+        val treeUri = persistedFolder(context, folder) ?: return false
         return try {
             context.contentResolver.query(
                 folderDocument(treeUri),
@@ -38,7 +35,9 @@ object BackupFolderAccess {
     }
 
     /** Creates [fileName] in the folder and writes [content] to it. */
-    fun writeFile(context: Context, treeUri: Uri, fileName: String, content: ByteArray) {
+    fun writeFile(context: Context, folder: Uri, fileName: String, content: ByteArray) {
+        val treeUri = persistedFolder(context, folder)
+            ?: throw IOException("CardMinder no longer has access to the backup folder")
         val resolver = context.contentResolver
         // octet-stream keeps the name as given, without adding an extension.
         val file = DocumentsContract.createDocument(
@@ -58,6 +57,28 @@ object BackupFolderAccess {
             throw e
         }
     }
+
+    /** Gives up the app's lasting access to [folder], if it still has it. */
+    fun release(context: Context, folder: Uri) {
+        val treeUri = persistedFolder(context, folder) ?: return
+        context.contentResolver.releasePersistableUriPermission(
+            treeUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+    }
+
+    /**
+     * The folder exactly as Android stored the app's write access to it.
+     * The provider name is compared without case because Dart's Uri
+     * lowercases it, while Android compares URIs case by case.
+     */
+    private fun persistedFolder(context: Context, folder: Uri): Uri? =
+        context.contentResolver.persistedUriPermissions.firstOrNull {
+            it.isWritePermission &&
+                it.uri.scheme == folder.scheme &&
+                it.uri.authority.equals(folder.authority, ignoreCase = true) &&
+                it.uri.encodedPath == folder.encodedPath
+        }?.uri
 
     private fun folderDocument(treeUri: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(

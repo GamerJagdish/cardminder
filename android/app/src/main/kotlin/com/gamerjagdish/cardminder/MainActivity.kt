@@ -36,6 +36,10 @@ class MainActivity : FlutterActivity() {
                         )
                         null
                     }
+                    "releaseFolder" -> runStorageCall(result) {
+                        BackupFolderAccess.release(this, folderUri(call))
+                        null
+                    }
                     else -> result.notImplemented()
                 }
             }

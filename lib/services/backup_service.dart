@@ -174,12 +174,10 @@ class BackupService {
   /// Android limits how many folders an app can keep access to.
   static Future<void> releaseFolder(String folder) async {
     if (!isPickedFolder(folder)) return;
-    if (FilePickerPlatform.instance case final FilePickerAndroid picker) {
-      try {
-        await picker.releaseSAFGrant(folder);
-      } on PlatformException {
-        // The access was already gone, which is the goal anyway.
-      }
+    try {
+      await _channel.invokeMethod<void>('releaseFolder', {'uri': folder});
+    } on PlatformException {
+      // The access was already gone, which is the goal anyway.
     }
   }
 
