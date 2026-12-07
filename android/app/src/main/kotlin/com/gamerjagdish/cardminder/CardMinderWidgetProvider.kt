@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.widget.RemoteViewsCompat
 import java.util.Calendar
 
 class CardMinderWidgetProvider : AppWidgetProvider() {
@@ -145,12 +146,14 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
             // 2. Header Title: Visible across all sizes
             views.setViewVisibility(R.id.widget_title, View.VISIBLE)
 
-            // 3. Bind Remote Adapter for Scrollable ListView
-            val serviceIntent = Intent(context, CardMinderWidgetService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
-            }
-            views.setRemoteAdapter(R.id.widget_cards_list, serviceIntent)
+            // 3. Fill the scrollable card list
+            RemoteViewsCompat.setRemoteAdapter(
+                context,
+                views,
+                appWidgetId,
+                R.id.widget_cards_list,
+                CardMinderWidgetItems.build(context),
+            )
             views.setEmptyView(R.id.widget_cards_list, R.id.widget_empty_container)
 
             // 4. Pending Intents to launch CardMinder MainActivity
@@ -191,9 +194,8 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_header, generalPendingIntent)
             views.setOnClickPendingIntent(R.id.widget_empty_container, generalPendingIntent)
 
-            // 5. Update widget and notify data change to refresh ListView
+            // 5. Update the widget, which also replaces the list rows
             appWidgetManager.updateAppWidget(appWidgetId, views)
-            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_cards_list)
         } catch (e: Exception) {
             e.printStackTrace()
         }

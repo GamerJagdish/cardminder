@@ -13,57 +13,40 @@ import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
-import android.widget.RemoteViewsService
+import androidx.core.widget.RemoteViewsCompat
 
-class CardMinderWidgetService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        return CardMinderRemoteViewsFactory(applicationContext)
-    }
-}
+/** Builds the scrollable card rows shown in the home screen widget. */
+object CardMinderWidgetItems {
 
-class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
-    private val cardsList = mutableListOf<WidgetCardItem>()
-
-    override fun onCreate() {
-        loadData()
-    }
-
-    override fun onDataSetChanged() {
-        loadData()
-    }
-
-    private fun loadData() {
-        // Days remaining / status / filtering are recomputed from the stored
+    /** One row per card, keyed by card id so the list keeps its position on refresh. */
+    fun build(context: Context): RemoteViewsCompat.RemoteCollectionItems {
+        // Days remaining, status and filtering are recomputed from the stored
         // deadlines on every refresh, so the list never shows stale counters.
-        val items = CardMinderWidgetData.load(context)
-        cardsList.clear()
-        cardsList.addAll(items)
-    }
-
-    override fun onDestroy() {
-        cardsList.clear()
-    }
-
-    override fun getCount(): Int = cardsList.size
-
-    override fun getViewAt(position: Int): RemoteViews {
-        if (position < 0 || position >= cardsList.size) {
-            return RemoteViews(context.packageName, R.layout.card_minder_widget_item)
+        val cards = CardMinderWidgetData.load(context)
+        val builder = RemoteViewsCompat.RemoteCollectionItems.Builder()
+            .setHasStableIds(true)
+            .setViewTypeCount(1)
+        cards.forEachIndexed { position, card ->
+            val isLast = position == cards.size - 1
+            builder.addItem(itemId(card, position), rowViews(context, card, isLast))
         }
+        return builder.build()
+    }
 
+    private fun itemId(card: WidgetCardItem, position: Int): Long =
+        if (card.id.isNotEmpty()) card.id.hashCode().toLong() else position.toLong()
+
+    private fun rowViews(context: Context, card: WidgetCardItem, isLast: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.card_minder_widget_item)
         try {
-            val card = cardsList[position]
             val item = card.json
             val id = card.id
             val name = card.name
             val digits = item.optString("digits", "0000")
             val colorHex = item.optString("color", "#273B66")
             val network = item.optString("network", "Card")
-            val bank = item.optString("bank", "")
             val days = card.days
             val status = card.status
-
             views.setTextViewText(R.id.widget_name, name)
             // Show only the card network under the card name (no redundant card number)
             views.setTextViewText(R.id.widget_subtitle, network)
@@ -94,10 +77,9 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
             }
 
             // Hide hairline divider under the last card item in the list
-            val isLastItem = position == cardsList.size - 1
             views.setViewVisibility(
                 R.id.widget_item_divider,
-                if (isLastItem) View.GONE else View.VISIBLE
+                if (isLast) View.GONE else View.VISIBLE
             )
 
             // Fill-in Intent to trigger the widget's PendingIntentTemplate with card deep-link
@@ -124,20 +106,8 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
         } catch (e: Exception) {
             e.printStackTrace()
         }
-
         return views
     }
-
-    override fun getLoadingView(): RemoteViews? = null
-
-    override fun getViewTypeCount(): Int = 1
-
-    override fun getItemId(position: Int): Long {
-        val card = cardsList.getOrNull(position) ?: return position.toLong()
-        return if (card.id.isNotEmpty()) card.id.hashCode().toLong() else position.toLong()
-    }
-
-    override fun hasStableIds(): Boolean = true
 
     private fun getUrgencyStyle(status: String, days: Int): Triple<Int, Int, String> {
         return when {
