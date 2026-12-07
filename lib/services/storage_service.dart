@@ -41,10 +41,9 @@ class StorageService {
     final jsonString = jsonEncode(card.toJson());
     await _box.put(card.id, jsonString);
 
-    final ids = _loadCardIds();
-    if (!ids.contains(card.id)) {
-      await _saveCardIds([...ids, card.id]);
-    }
+    // Save the loaded order: a new card goes last, and cards stored before
+    // the order existed (older app versions) keep their current places.
+    await saveCardOrder(loadCards());
   }
 
   Future<void> saveCardOrder(List<CreditCard> cards) async {

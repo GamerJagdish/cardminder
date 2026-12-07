@@ -69,4 +69,16 @@ void main() {
     expect(_ids(cards), ['c', 'b']);
     expect(cards.last.cardName, 'New B');
   });
+
+  test('keeps the order of cards saved before the order existed', () async {
+    final box = Hive.box<String>('cards_box');
+    for (final id in ['a', 'b', 'c']) {
+      await box.put(id, '{"id":"$id","cardName":"$id",'
+          '"lastTransactionDate":"2026-01-01T00:00:00.000"}');
+    }
+
+    await storage.saveCard(_card('c').copyWith(cardName: 'edited'));
+
+    expect(_ids(storage.loadCards()), ['a', 'b', 'c']);
+  });
 }
