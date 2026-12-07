@@ -53,15 +53,20 @@ class _UnlockBackupPinDialogState extends State<UnlockBackupPinDialog> {
       if (mounted) {
         Navigator.of(context).pop(backupData);
       }
+    } on BackupException catch (e) {
+      _showError(e.message, clearPin: e.isWrongPin);
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isVerifying = false;
-          _errorMessage = 'Incorrect PIN. Please try again.';
-          _pinController.clear();
-        });
-      }
+      _showError('Could not restore this backup: $e');
     }
+  }
+
+  void _showError(String message, {bool clearPin = false}) {
+    if (!mounted) return;
+    setState(() {
+      _isVerifying = false;
+      _errorMessage = message;
+      if (clearPin) _pinController.clear();
+    });
   }
 
   @override

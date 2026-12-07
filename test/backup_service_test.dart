@@ -1,0 +1,107 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cardminder/models/app_settings.dart';
+import 'package:cardminder/models/credit_card.dart';
+import 'package:cardminder/services/backup_crypto.dart';
+import 'package:cardminder/services/backup_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('cardminder_backup_test');
+  });
+
+  tearDown(() async {
+    await tempDir.delete(recursive: true);
+  });
+
+  Future<File> writeFile(String content) async {
+    final file = File('${tempDir.path}/backup.cmbk');
+    await file.writeAsString(content);
+    return file;
+  }
+
+  Future<File> writeBackup(Map<String, dynamic> payload, String pin) {
+    return writeFile(BackupCrypto.encrypt(jsonEncode(payload), pin));
+  }
+
+  final card = CreditCard(
+    id: 'card-1',
+    cardName: 'Travel Card',
+    lastTransactionDate: DateTime(2026, 1, 15),
+  );
+
+  final validPayload = {
+    'app': 'CardMinder',
+    'version': 2,
+    'exportDate': '2026-02-01T10:00:00.000',
+    'cards': [card.toJson()],
+    'settings': AppSettings(userName: 'Sam').toJson(),
+  };
+
+  Future<BackupException> restoreError(File file, String pin) async {
+    try {
+      await BackupService.decryptBackupFile(file: file, userPin: pin);
+    } on BackupException catch (e) {
+      return e;
+    }
+    fail('Expected a BackupException');
+  }
+
+  group('BackupService.decryptBackupFile', () {
+    test('restores cards and settings with the right PIN', () async {
+      final file = await writeBackup(validPayload, '1234');
+
+      final data =
+          await BackupService.decryptBackupFile(file: file, userPin: '1234');
+
+      expect(data.cards.single.cardName, 'Travel Card');
+      expect(data.settings.userName, 'Sam');
+      expect(data.exportDate, DateTime(2026, 2, 1, 10));
+    });
+
+    test('reports a wrong PIN as a wrong PIN', () async {
+      final file = await writeBackup(validPayload, '1234');
+
+      final error = await restoreError(file, '9999');
+
+      expect(error.isWrongPin, isTrue);
+    });
+
+    test('reports invalid card data without blaming the PIN', () async {
+      final payload = {
+        ...validPayload,
+        'cards': [
+          {'id': 'card-1'},
+        ],
+      };
+      final file = await writeBackup(payload, '1234');
+
+      final error = await restoreError(file, '1234');
+
+      expect(error.isWrongPin, isFalse);
+      expect(error.message, contains('invalid'));
+    });
+
+    test('reports a file that is not a backup', () async {
+      final file = await writeFile('just some notes');
+
+      final error = await restoreError(file, '1234');
+
+      expect(error.isWrongPin, isFalse);
+      expect(error.message, contains('not a CardMinder backup'));
+    });
+
+    test('reports a file that cannot be read', () async {
+      final file = File('${tempDir.path}/missing.cmbk');
+
+      final error = await restoreError(file, '1234');
+
+      expect(error.isWrongPin, isFalse);
+      expect(error.message, contains('Could not open'));
+    });
+  });
+}

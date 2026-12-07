@@ -38,9 +38,24 @@ class BackupResult {
   });
 }
 
+/// A failed restore, with a [message] that can be shown to the user.
+class BackupException implements Exception {
+  final String message;
+
+  /// True when the PIN may be wrong, so the user should try another one.
+  final bool isWrongPin;
+
+  const BackupException(this.message, {this.isWrongPin = false});
+
+  @override
+  String toString() => message;
+}
+
 class BackupService {
   static const MethodChannel _channel =
       MethodChannel('com.gamerjagdish.cardminder/file_utils');
+  static const String _notABackupMessage =
+      'The selected file is not a CardMinder backup.';
 
   /// Resolves the default persistent backup directory (public Documents/CardMinder on Android)
   static Future<String> getDefaultBackupDirectory() async {
@@ -231,37 +246,73 @@ class BackupService {
     }
   }
 
-  /// Decrypts a backup file given the user's PIN.
+  /// Decrypts and parses a backup file with the user's PIN.
+  ///
+  /// Throws a [BackupException] with a message for the user if it fails.
   static Future<BackupData> decryptBackupFile({
     required File file,
     required String userPin,
   }) async {
-    final rawContent = (await file.readAsString()).trim();
-    final decryptedJsonStr =
-        await Isolate.run(() => BackupCrypto.decrypt(rawContent, userPin));
-    final Map<String, dynamic> dataMap = jsonDecode(decryptedJsonStr);
-
-    if (dataMap['app'] != 'CardMinder') {
-      throw const FormatException('Unrecognized backup payload.');
+    final rawContent = await _readBackupFile(file);
+    final String decryptedJsonStr;
+    try {
+      // Key derivation is slow on purpose, so keep it off the UI thread.
+      decryptedJsonStr =
+          await Isolate.run(() => BackupCrypto.decrypt(rawContent, userPin));
+    } on FormatException {
+      throw const BackupException(_notABackupMessage);
+    } on BackupDecryptionException {
+      throw const BackupException(
+        'Incorrect PIN, or the backup file is damaged. Please try again.',
+        isWrongPin: true,
+      );
     }
+    return _parseBackupJson(decryptedJsonStr);
+  }
 
-    final List<dynamic> cardsListRaw = dataMap['cards'] ?? [];
-    final List<CreditCard> restoredCards = cardsListRaw
-        .map((item) => CreditCard.fromJson(Map<String, dynamic>.from(item)))
-        .toList();
+  static Future<String> _readBackupFile(File file) async {
+    try {
+      return (await file.readAsString()).trim();
+    } on FileSystemException {
+      throw const BackupException(
+        'Could not open the backup file. Check that it still exists and try again.',
+      );
+    } on FormatException {
+      // The file is not text, so it cannot be a backup.
+      throw const BackupException(_notABackupMessage);
+    }
+  }
 
-    final settingsRaw = Map<String, dynamic>.from(dataMap['settings'] ?? {});
-    final restoredSettings = AppSettings.fromJson(settingsRaw);
+  static BackupData _parseBackupJson(String jsonStr) {
+    try {
+      final dataMap = jsonDecode(jsonStr) as Map<String, dynamic>;
+      if (dataMap['app'] != 'CardMinder') {
+        throw const FormatException('Unrecognized backup payload.');
+      }
 
-    final exportDateStr = dataMap['exportDate'] as String?;
-    final exportDate = exportDateStr != null
-        ? DateTime.parse(exportDateStr)
-        : DateTime.now();
+      final List<dynamic> cardsListRaw = dataMap['cards'] ?? [];
+      final restoredCards = cardsListRaw
+          .map((item) => CreditCard.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
 
-    return BackupData(
-      cards: restoredCards,
-      settings: restoredSettings,
-      exportDate: exportDate,
-    );
+      final settingsRaw = Map<String, dynamic>.from(dataMap['settings'] ?? {});
+      final restoredSettings = AppSettings.fromJson(settingsRaw);
+
+      final exportDateStr = dataMap['exportDate'] as String?;
+      final exportDate = exportDateStr != null
+          ? DateTime.parse(exportDateStr)
+          : DateTime.now();
+
+      return BackupData(
+        cards: restoredCards,
+        settings: restoredSettings,
+        exportDate: exportDate,
+      );
+    } catch (_) {
+      throw const BackupException(
+        'The backup was unlocked, but its data is invalid or from a newer '
+        'version of CardMinder.',
+      );
+    }
   }
 }
