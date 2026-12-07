@@ -25,7 +25,6 @@ class _UpdateScreenState extends State<UpdateScreen> {
   final UpdateDownloadManager _downloadManager =
       UpdateDownloadManager.instance;
   String? _cachedApkPath;
-  String? _installError;
 
   @override
   void initState() {
@@ -66,21 +65,11 @@ class _UpdateScreenState extends State<UpdateScreen> {
       _startDownload();
       return;
     }
-    setState(() => _installError = null);
-    try {
-      await widget.updater.installApk(path);
-    } catch (e) {
-      debugPrint('Could not open the update installer: $e');
-      if (mounted) {
-        setState(() {
-          _installError = "Couldn't open the installer. Please try again.";
-        });
-      }
-    }
+    // The updater plugin handles and logs install errors itself.
+    await widget.updater.installApk(path);
   }
 
   void _startDownload() {
-    setState(() => _installError = null);
     _downloadManager.startDownload(widget.release);
   }
 
@@ -98,7 +87,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
     final isDownloading = _downloadManager.isDownloading;
     final isReadyToInstall = _cachedApkPath != null && !isDownloading;
     final errorMessage =
-        isDownloading ? null : _installError ?? _downloadManager.errorMessage;
+        isDownloading ? null : _downloadManager.errorMessage;
 
     final mediaQuery = MediaQuery.of(context);
     final screenWidth = mediaQuery.size.width;
