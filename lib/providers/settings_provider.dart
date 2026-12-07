@@ -35,6 +35,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
     }
   }
 
+  /// Pushes the current settings and [cards] to the widget and reminders.
+  void syncServices(List<CreditCard> cards) {
+    WidgetService.updateHomeWidget(cards, settings: state);
+    NotificationService.syncCardNotifications(cards, settings: state);
+  }
+
   static bool _widgetSettingsChanged(AppSettings a, AppSettings b) =>
       a.widgetFilter != b.widgetFilter || a.widgetMaxCards != b.widgetMaxCards;
 

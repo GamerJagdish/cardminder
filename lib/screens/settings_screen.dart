@@ -432,7 +432,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       });
                       ref
                           .read(settingsNotifierProvider.notifier)
-                          .updateSettings(settings, cards);
+                          .syncServices(cards);
                       showAppSuccessSnackBar(
                         context,
                         title: 'Sync Completed',
