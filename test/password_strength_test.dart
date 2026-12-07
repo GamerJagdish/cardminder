@@ -41,6 +41,11 @@ void main() {
         'Password123!',
         '12345678',
         'aaaaaaaaaaaa',
+        'P@ssword1',
+        'P@ssw0rd',
+        'passwordpassword',
+        'Abcd1234',
+        '!!Qwerty123',
       ]) {
         expect(
           PasswordStrength.of(password).level,

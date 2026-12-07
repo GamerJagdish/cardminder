@@ -64,6 +64,24 @@ class PasswordStrength {
     '12341234',
     '11223344',
     '01234567',
+    'abcd1234',
+    'asdf1234',
+    'qwerty123',
+    '1q2w3e4r',
+    'zaq12wsx',
+  };
+
+  /// Look-alike swaps people use to disguise a word, like "p@ssw0rd".
+  static const Map<String, String> _lookAlikes = {
+    '@': 'a',
+    '4': 'a',
+    '3': 'e',
+    '1': 'i',
+    '!': 'i',
+    '0': 'o',
+    r'$': 's',
+    '5': 's',
+    '7': 't',
   };
 
   /// Estimated seconds needed to guess the password.
@@ -113,15 +131,37 @@ class PasswordStrength {
     return 'about $n $unit${n == 1 ? '' : 's'}';
   }
 
+  /// True for a well-known password, even when it is disguised with
+  /// look-alike swaps ("p@ssw0rd"), extra digits or symbols ("password1!"),
+  /// or repeats ("passwordpassword").
   static bool _isCommon(String password) {
     final lower = password.toLowerCase();
-    if (_commonPasswords.contains(lower)) return true;
-    // "password123!" is still "password" with a few characters added.
-    final core = lower.replaceAll(RegExp(r'[^a-z]+$'), '');
-    if (core.length >= 4 && _commonPasswords.contains(core)) return true;
-    // A single repeated character, like "aaaaaaaa".
-    return lower.split('').toSet().length == 1;
+    final trimmed = _trimNonLetters(lower);
+    final candidates = {
+      lower,
+      trimmed,
+      _undoLookAlikes(lower),
+      _undoLookAlikes(trimmed),
+    };
+    return candidates.any(_isCommonWordOrRepeat) ||
+        lower.split('').toSet().length == 1;
   }
+
+  static bool _isCommonWordOrRepeat(String text) {
+    if (text.length < 4) return false;
+    if (_commonPasswords.contains(text)) return true;
+    return _commonPasswords.any(
+      (word) =>
+          text.length % word.length == 0 &&
+          text == word * (text.length ~/ word.length),
+    );
+  }
+
+  static String _trimNonLetters(String text) =>
+      text.replaceAll(RegExp(r'^[^a-z]+|[^a-z]+$'), '');
+
+  static String _undoLookAlikes(String text) =>
+      text.split('').map((c) => _lookAlikes[c] ?? c).join();
 
   static int _characterSetSize(String password) {
     var size = 0;
