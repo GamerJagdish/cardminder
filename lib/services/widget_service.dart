@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:home_widget/home_widget.dart';
 import '../models/app_settings.dart';
 import '../models/credit_card.dart';
 import '../theme/app_theme.dart';
+import 'settings_storage.dart';
 
 class WidgetService {
   static const String appGroupId = 'group.com.gamerjagdish.cardminder';
@@ -14,18 +14,7 @@ class WidgetService {
     AppSettings? settings,
   }) async {
     try {
-      AppSettings config = settings ?? AppSettings();
-      if (settings == null) {
-        try {
-          if (Hive.isBoxOpen('settings_box')) {
-            final raw = Hive.box<String>('settings_box').get('user_settings');
-            if (raw != null) {
-              final map = jsonDecode(raw) as Map<String, dynamic>;
-              config = AppSettings.fromJson(map);
-            }
-          }
-        } catch (_) {}
-      }
+      final config = settings ?? SettingsStorage.load();
 
       await HomeWidget.setAppGroupId(appGroupId);
 

@@ -4,11 +4,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../models/app_settings.dart';
 import '../models/credit_card.dart';
 import '../services/notification_service.dart';
+import '../services/settings_storage.dart';
 import '../services/widget_service.dart';
 
 class SettingsNotifier extends Notifier<AppSettings> {
-  static const String _boxName = 'settings_box';
-  static const String _key = 'user_settings';
+  static const String _boxName = SettingsStorage.boxName;
+  static const String _key = SettingsStorage.key;
 
   static Future<void> init() async {
     await Hive.openBox<String>(_boxName);
@@ -17,18 +18,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Box<String> get _box => Hive.box<String>(_boxName);
 
   @override
-  AppSettings build() {
-    final jsonStr = _box.get(_key);
-    if (jsonStr != null) {
-      try {
-        final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-        return AppSettings.fromJson(map);
-      } catch (e) {
-        // Fallback default settings
-      }
-    }
-    return AppSettings();
-  }
+  AppSettings build() => SettingsStorage.load();
 
   Future<void> updateSettings(AppSettings newSettings, List<CreditCard> cards) async {
     state = newSettings;

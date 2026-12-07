@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/app_settings.dart';
 import '../models/credit_card.dart';
+import 'settings_storage.dart';
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -228,7 +229,7 @@ class NotificationService {
     await init();
     await _notificationsPlugin.cancelAll();
 
-    final config = settings ?? AppSettings();
+    final config = settings ?? SettingsStorage.load();
     if (!config.notificationsEnabled) return;
 
     for (var card in cards) {
