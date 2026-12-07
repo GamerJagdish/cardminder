@@ -141,7 +141,7 @@ void main() {
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Set Backup PIN'), findsOneWidget);
+        expect(find.text('Set Backup Password'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

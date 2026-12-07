@@ -1,30 +1,34 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/password_strength.dart';
 import '../common/responsive_dialog.dart';
+import 'backup_password_field.dart';
 
-/// Dialog to set a 4-digit PIN for creating a backup.
+/// Dialog to choose the password that encrypts a new backup. Pops with the
+/// password, or null when cancelled.
 class SetBackupPasswordDialog extends StatefulWidget {
   const SetBackupPasswordDialog({super.key});
 
   @override
-  State<SetBackupPasswordDialog> createState() => _SetBackupPasswordDialogState();
+  State<SetBackupPasswordDialog> createState() =>
+      _SetBackupPasswordDialogState();
 }
 
 class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _obscurePassword = true;
 
   @override
   void dispose() {
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
-      Navigator.of(context).pop(_passwordController.text.trim());
+      Navigator.of(context).pop(_passwordController.text);
     }
   }
 
@@ -34,8 +38,9 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final mediaQuery = MediaQuery.of(context);
     final isLandscape = mediaQuery.orientation == Orientation.landscape;
-    final verticalPadding =
-        isLandscape || mediaQuery.size.height < 500 ? 16.0 : 24.0;
+    final verticalPadding = isLandscape || mediaQuery.size.height < 500
+        ? 16.0
+        : 24.0;
 
     return ResponsiveDialog(
       minWidth: 320,
@@ -57,10 +62,14 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: isDark ? 0.16 : 0.10),
+                      color: primaryColor.withValues(
+                        alpha: isDark ? 0.16 : 0.10,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: primaryColor.withValues(alpha: isDark ? 0.32 : 0.20),
+                        color: primaryColor.withValues(
+                          alpha: isDark ? 0.32 : 0.20,
+                        ),
                         width: 1.0,
                       ),
                     ),
@@ -78,7 +87,7 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Set Backup PIN',
+                          'Set Backup Password',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -87,10 +96,12 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '4-digit security lock',
+                          'At least ${PasswordStrength.minLength} characters',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? AppTheme.textMuted : AppTheme.slate600,
+                            color: isDark
+                                ? AppTheme.textMuted
+                                : AppTheme.slate600,
                           ),
                         ),
                       ],
@@ -100,96 +111,44 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Enter a 4-digit PIN to encrypt your backup file. You will need this same PIN to restore your data.',
+                "Choose a password to encrypt your backup. You'll need it to "
+                "restore your cards, and it can't be recovered if you forget it.",
                 style: TextStyle(
                   fontSize: 13,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569),
                   height: 1.4,
                 ),
               ),
               const SizedBox(height: 20),
-              TextFormField(
+              BackupPasswordField(
                 controller: _passwordController,
+                hintText: 'Password',
                 autofocus: true,
-                obscureText: _obscurePassword,
-                maxLength: 4,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 10,
-                  color: Theme.of(context).colorScheme.onSurface,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                validator: (value) {
+                  if ((value ?? '').length < PasswordStrength.minLength) {
+                    return 'Use at least ${PasswordStrength.minLength} characters';
+                  }
+                  return null;
+                },
+              ),
+              if (_passwordController.text.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _StrengthHint(
+                  strength: PasswordStrength.of(_passwordController.text),
                 ),
-                decoration: InputDecoration(
-                  hintText: '●●●●',
-                  hintStyle: TextStyle(
-                    letterSpacing: 10,
-                    color: isDark
-                        ? AppTheme.textMutedDark
-                        : AppTheme.textMuted.withValues(alpha: 0.5),
-                  ),
-                  counterText: '',
-                  filled: true,
-                  fillColor: context.colors.inputFill,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.colors.border,
-                      width: 1.0,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.colors.border,
-                      width: 1.0,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: primaryColor,
-                      width: 1.5,
-                    ),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppTheme.accentRose,
-                      width: 1.0,
-                    ),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppTheme.accentRose,
-                      width: 1.5,
-                    ),
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: isDark ? AppTheme.textMuted : AppTheme.slate600,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                ),
-                validator: (val) {
-                  final trimmed = val?.trim() ?? '';
-                  if (trimmed.length != 4) {
-                    return 'Please enter exactly 4 digits';
+              ],
+              const SizedBox(height: 12),
+              BackupPasswordField(
+                controller: _confirmController,
+                hintText: 'Confirm password',
+                onSubmitted: (_) => _submit(),
+                validator: (value) {
+                  if (value != _passwordController.text) {
+                    return "Passwords don't match";
                   }
                   return null;
                 },
@@ -206,8 +165,9 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
                           backgroundColor: isDark
                               ? Colors.white.withValues(alpha: 0.06)
                               : Colors.black.withValues(alpha: 0.04),
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onSurface,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(22),
                             side: BorderSide(
@@ -258,6 +218,38 @@ class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Shows how strong a password is and roughly how long it would take to
+/// guess offline.
+class _StrengthHint extends StatelessWidget {
+  final PasswordStrength strength;
+
+  const _StrengthHint({required this.strength});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (strength.level) {
+      PasswordStrengthLevel.weak => ('Weak', AppTheme.accentRose),
+      PasswordStrengthLevel.fair => ('Fair', AppTheme.accentAmber),
+      PasswordStrengthLevel.strong => ('Strong', AppTheme.accentEmerald),
+    };
+
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: TextStyle(fontWeight: FontWeight.bold, color: color),
+          ),
+          TextSpan(
+            text: '${strength.crackTimeText} for one gaming PC to guess',
+          ),
+        ],
+      ),
+      style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
     );
   }
 }

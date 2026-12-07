@@ -1,24 +1,26 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import '../../services/backup_service.dart';
 import '../../theme/app_theme.dart';
 import '../common/responsive_dialog.dart';
+import 'backup_password_field.dart';
 
-/// Dialog to enter PIN, decrypt backup file inline, and allow retry immediately inside the dialog if incorrect.
+/// Asks for the backup password, decrypts the file, and lets the user retry
+/// right away if it's wrong. Pops with the restored [BackupData].
 class UnlockBackupPasswordDialog extends StatefulWidget {
   final File file;
 
   const UnlockBackupPasswordDialog({super.key, required this.file});
 
   @override
-  State<UnlockBackupPasswordDialog> createState() => _UnlockBackupPasswordDialogState();
+  State<UnlockBackupPasswordDialog> createState() =>
+      _UnlockBackupPasswordDialogState();
 }
 
-class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog> {
+class _UnlockBackupPasswordDialogState
+    extends State<UnlockBackupPasswordDialog> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _obscurePassword = true;
   bool _isVerifying = false;
   String? _errorMessage;
 
@@ -31,13 +33,7 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
   Future<void> _verifyAndUnlock() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final pin = _passwordController.text.trim();
-    if (pin.length != 4) {
-      setState(() {
-        _errorMessage = 'Please enter a 4-digit PIN.';
-      });
-      return;
-    }
+    final password = _passwordController.text;
 
     setState(() {
       _isVerifying = true;
@@ -47,7 +43,7 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
     try {
       final backupData = await BackupService.decryptBackupFile(
         file: widget.file,
-        password: pin,
+        password: password,
       );
 
       if (mounted) {
@@ -72,11 +68,11 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).colorScheme.primary;
     final mediaQuery = MediaQuery.of(context);
     final isLandscape = mediaQuery.orientation == Orientation.landscape;
-    final verticalPadding =
-        isLandscape || mediaQuery.size.height < 500 ? 16.0 : 24.0;
+    final verticalPadding = isLandscape || mediaQuery.size.height < 500
+        ? 16.0
+        : 24.0;
 
     return ResponsiveDialog(
       minWidth: 320,
@@ -98,10 +94,14 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppTheme.accentEmerald.withValues(alpha: isDark ? 0.16 : 0.10),
+                      color: AppTheme.accentEmerald.withValues(
+                        alpha: isDark ? 0.16 : 0.10,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppTheme.accentEmerald.withValues(alpha: isDark ? 0.32 : 0.20),
+                        color: AppTheme.accentEmerald.withValues(
+                          alpha: isDark ? 0.32 : 0.20,
+                        ),
                         width: 1.0,
                       ),
                     ),
@@ -128,10 +128,12 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Enter backup PIN to restore',
+                          'Enter the backup password',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? AppTheme.textMuted : AppTheme.slate600,
+                            color: isDark
+                                ? AppTheme.textMuted
+                                : AppTheme.slate600,
                           ),
                         ),
                       ],
@@ -141,10 +143,13 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
               ),
               const SizedBox(height: 16),
               Text(
-                'Enter the 4-digit PIN you used when this backup was created to decrypt your card data.',
+                'Enter the password you chose when this backup was created. '
+                'For backups made before passwords, enter your 4-digit PIN.',
                 style: TextStyle(
                   fontSize: 13,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569),
                   height: 1.4,
                 ),
               ),
@@ -154,12 +159,19 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
               if (_errorMessage != null) ...[
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppTheme.accentRose.withValues(alpha: isDark ? 0.16 : 0.10),
+                    color: AppTheme.accentRose.withValues(
+                      alpha: isDark ? 0.16 : 0.10,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: AppTheme.accentRose.withValues(alpha: isDark ? 0.35 : 0.25),
+                      color: AppTheme.accentRose.withValues(
+                        alpha: isDark ? 0.35 : 0.25,
+                      ),
                       width: 1.0,
                     ),
                   ),
@@ -187,96 +199,18 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
                 const SizedBox(height: 14),
               ],
 
-              TextFormField(
+              BackupPasswordField(
                 controller: _passwordController,
+                hintText: 'Password or old PIN',
                 autofocus: true,
-                obscureText: _obscurePassword,
-                maxLength: 4,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _verifyAndUnlock(),
+                onSubmitted: (_) => _verifyAndUnlock(),
                 onChanged: (_) {
                   if (_errorMessage != null) {
                     setState(() => _errorMessage = null);
                   }
                 },
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 10,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                decoration: InputDecoration(
-                  hintText: '●●●●',
-                  hintStyle: TextStyle(
-                    letterSpacing: 10,
-                    color: isDark
-                        ? AppTheme.textMutedDark
-                        : AppTheme.textMuted.withValues(alpha: 0.5),
-                  ),
-                  counterText: '',
-                  filled: true,
-                  fillColor: context.colors.inputFill,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.colors.border,
-                      width: 1.0,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.colors.border,
-                      width: 1.0,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: primaryColor,
-                      width: 1.5,
-                    ),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppTheme.accentRose,
-                      width: 1.0,
-                    ),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppTheme.accentRose,
-                      width: 1.5,
-                    ),
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: isDark ? AppTheme.textMuted : AppTheme.slate600,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                ),
-                validator: (val) {
-                  final trimmed = val?.trim() ?? '';
-                  if (trimmed.length != 4) {
-                    return 'Please enter a 4-digit PIN';
-                  }
-                  return null;
-                },
+                validator: (value) =>
+                    (value ?? '').isEmpty ? 'Please enter the password' : null,
               ),
               const SizedBox(height: 24),
               Row(
@@ -290,8 +224,9 @@ class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog>
                           backgroundColor: isDark
                               ? Colors.white.withValues(alpha: 0.06)
                               : Colors.black.withValues(alpha: 0.04),
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onSurface,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(22),
                             side: BorderSide(

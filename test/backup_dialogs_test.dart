@@ -10,80 +10,160 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Backup Dialogs Landscape & Constrained Viewport Tests', () {
-    testWidgets('SetBackupPasswordDialog renders without overflow and is scrollable',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 320);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'SetBackupPasswordDialog renders without overflow and is scrollable',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 320);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: const Scaffold(
-            body: SetBackupPasswordDialog(),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: SetBackupPasswordDialog()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Set Backup PIN'), findsOneWidget);
-      expect(find.byType(SingleChildScrollView), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Set Backup Password'), findsOneWidget);
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('UnlockBackupPasswordDialog renders without overflow and is scrollable',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 320);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'UnlockBackupPasswordDialog renders without overflow and is scrollable',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 320);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: UnlockBackupPasswordDialog(
+                file: File('dummy_backup.cardminder'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Unlock Backup'), findsOneWidget);
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'RestoreConfirmDialog renders without overflow and is scrollable',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 320);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final backupData = BackupData(
+          cards: [],
+          settings: AppSettings(userName: 'Test User'),
+          exportDate: DateTime(2026, 9, 5, 12, 0),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(body: RestoreConfirmDialog(backupData: backupData)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Restore Backup?'), findsOneWidget);
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('SetBackupPasswordDialog', () {
+    /// Opens the dialog; [onClosed] gets the value it pops with.
+    Future<void> openDialog(
+      WidgetTester tester, {
+      ValueChanged<String?>? onClosed,
+    }) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
-          home: Scaffold(
-            body: UnlockBackupPasswordDialog(
-              file: File('dummy_backup.cardminder'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  final result = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const SetBackupPasswordDialog(),
+                  );
+                  onClosed?.call(result);
+                },
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
       );
+      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
+    }
 
-      expect(find.text('Unlock Backup'), findsOneWidget);
-      expect(find.byType(SingleChildScrollView), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    Future<void> enterPasswords(
+      WidgetTester tester,
+      String password,
+      String confirm,
+    ) async {
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), password);
+      await tester.enterText(fields.at(1), confirm);
+      await tester.tap(find.text('Backup'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('rejects passwords shorter than 8 characters', (tester) async {
+      await openDialog(tester);
+      await enterPasswords(tester, '1234', '1234');
+
+      expect(find.text('Use at least 8 characters'), findsOneWidget);
+      expect(find.byType(SetBackupPasswordDialog), findsOneWidget);
     });
 
-    testWidgets('RestoreConfirmDialog renders without overflow and is scrollable',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 320);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets('rejects a confirmation that does not match', (tester) async {
+      await openDialog(tester);
+      await enterPasswords(tester, 'long enough pw', 'long enough pv');
 
-      final backupData = BackupData(
-        cards: [],
-        settings: AppSettings(userName: 'Test User'),
-        exportDate: DateTime(2026, 9, 5, 12, 0),
-      );
+      expect(find.text("Passwords don't match"), findsOneWidget);
+    });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: Scaffold(
-            body: RestoreConfirmDialog(
-              backupData: backupData,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets('shows how long the password would take to guess', (
+      tester,
+    ) async {
+      await openDialog(tester);
+      await tester.enterText(find.byType(TextFormField).first, 'kqzvbnmt');
+      await tester.pump();
 
-      expect(find.text('Restore Backup?'), findsOneWidget);
-      expect(find.byType(SingleChildScrollView), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(find.textContaining('about 4 weeks'), findsOneWidget);
+      expect(find.textContaining('Weak'), findsOneWidget);
+    });
+
+    testWidgets('closes with the password when both fields match', (
+      tester,
+    ) async {
+      String? result;
+      await openDialog(tester, onClosed: (value) => result = value);
+
+      await enterPasswords(tester, 'correct horse 42', 'correct horse 42');
+
+      expect(result, 'correct horse 42');
+      expect(find.byType(SetBackupPasswordDialog), findsNothing);
     });
   });
 }
