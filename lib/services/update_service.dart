@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/app_release_info.dart';
 import '../utils/snackbar_utils.dart';
+import 'update_download_manager.dart';
 import '../widgets/update/changelog_dialog.dart';
 import '../widgets/update/update_dialog.dart';
 
@@ -76,21 +77,35 @@ class UpdateService {
     } catch (_) {}
   }
 
-  /// Cleans up all downloaded APKs when the app is up to date on startup.
+  /// Deletes partial downloads and APKs that are not newer than the installed
+  /// version. A downloaded update that hasn't been installed yet is kept.
   static Future<void> cleanupOldApks() async {
+    if (UpdateDownloadManager.instance.isDownloading) return;
     try {
       final dir = await getExternalStorageDirectory();
       if (dir == null) return;
+      final currentVersion = await getAppVersion();
       final list = await dir.list().toList();
       for (final item in list) {
-        if (item is File &&
-            (item.path.endsWith('.apk') || item.path.endsWith('.download'))) {
+        if (item is! File) continue;
+        final name = item.uri.pathSegments.last;
+        final isOldApk =
+            name.endsWith('.apk') && !isApkNewerThan(name, currentVersion);
+        if (isOldApk || name.endsWith('.download')) {
           try {
             await item.delete();
           } catch (_) {}
         }
       }
     } catch (_) {}
+  }
+
+  /// Whether the version in an APK file name, such as
+  /// `CardMinder-1.4.8-arm64-v8a.apk`, is newer than [currentVersion].
+  static bool isApkNewerThan(String apkFileName, String currentVersion) {
+    final match = RegExp(r'\d+(?:\.\d+)+').firstMatch(apkFileName);
+    if (match == null) return false;
+    return VersionComparator().isNewerVersion(match.group(0)!, currentVersion);
   }
 
   /// Fetches latest release metadata directly from GitHub API with asset details.

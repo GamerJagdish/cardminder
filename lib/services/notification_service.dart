@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:github_release_apk_updater/github_release_apk_updater.dart';
@@ -79,11 +80,8 @@ class NotificationService {
     void onNotificationResponse(NotificationResponse response) {
       final payload = response.payload;
       if (payload != null) {
-        if (payload.startsWith('install_apk:')) {
-          final filePath = payload.substring('install_apk:'.length);
-          if (filePath.isNotEmpty) {
-            GithubReleaseApkUpdater().installApk(filePath);
-          }
+        if (payload.startsWith(_installApkPrefix)) {
+          _installDownloadedApk(payload);
         } else if (payload.startsWith('card:')) {
           final cardId = payload.substring('card:'.length);
           if (cardId.isNotEmpty) {
@@ -142,9 +140,28 @@ class NotificationService {
           if (cardId.isNotEmpty) {
             _initialCardLaunchId = cardId;
           }
+        } else if (payload != null && payload.startsWith(_installApkPrefix)) {
+          // Wait for the first frame so the installer opens over the app.
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _installDownloadedApk(payload),
+          );
         }
       }
     } catch (_) {}
+  }
+
+  static const String _installApkPrefix = 'install_apk:';
+
+  /// Opens the system installer for the APK named in an update notification
+  /// payload, if the file is still there.
+  static Future<void> _installDownloadedApk(String payload) async {
+    final filePath = payload.substring(_installApkPrefix.length);
+    try {
+      if (filePath.isEmpty || !await File(filePath).exists()) return;
+      await GithubReleaseApkUpdater().installApk(filePath);
+    } catch (e) {
+      debugPrint('Could not open the update installer: $e');
+    }
   }
 
   static const int updateNotificationId = 77777;
@@ -199,7 +216,7 @@ class NotificationService {
       title: 'Update Ready to Install',
       body: 'CardMinder v$versionName is downloaded. Tap to install.',
       notificationDetails: const NotificationDetails(android: androidDetails),
-      payload: 'install_apk:$filePath',
+      payload: '$_installApkPrefix$filePath',
     );
   }
 
