@@ -122,6 +122,16 @@ void main() {
       expect(error.message, contains('not a CardMinder backup'));
     });
 
+    test('reports a binary file with a backup header as not a backup', () async {
+      final file = File('${tempDir.path}/binary.cmbk');
+      await file.writeAsBytes([...utf8.encode('CMBK_V3:'), 0xff, 0xfe, 0x00]);
+
+      final error = await restoreError(file, '1234');
+
+      expect(error.isWrongPin, isFalse);
+      expect(error.message, contains('not a CardMinder backup'));
+    });
+
     test('reports a file that cannot be read', () async {
       final file = File('${tempDir.path}/missing.cmbk');
 

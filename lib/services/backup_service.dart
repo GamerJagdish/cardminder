@@ -296,12 +296,17 @@ class BackupService {
   }
 
   static Future<String> _readBackupFile(File file) async {
+    final List<int> bytes;
     try {
-      return (await file.readAsString()).trim();
+      bytes = await file.readAsBytes();
     } on FileSystemException {
       throw const BackupException(
         'Could not open the backup file. Check that it still exists and try again.',
       );
+    }
+
+    try {
+      return utf8.decode(bytes).trim();
     } on FormatException {
       // The file is not text, so it cannot be a backup.
       throw const BackupException(_notABackupMessage);
