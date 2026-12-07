@@ -14,11 +14,14 @@ class FakeSettingsNotifier extends SettingsNotifier {
   final AppSettings? _initialSettings;
   FakeSettingsNotifier([this._initialSettings]);
 
+  final List<String> savedThemePresets = [];
+
   @override
   AppSettings build() => _initialSettings ?? AppSettings(animateBackground: false);
 
   @override
   Future<void> updateSettings(AppSettings newSettings, List<CreditCard> cards) async {
+    savedThemePresets.add(newSettings.themePreset);
     state = newSettings;
   }
 }
@@ -36,10 +39,14 @@ class FakeNotificationLogNotifier extends NotificationLogNotifier {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late FakeSettingsNotifier settingsNotifier;
+
   Widget buildTestableScreen({ThemeData? theme, AppSettings? initialSettings}) {
     return ProviderScope(
       overrides: [
-        settingsNotifierProvider.overrideWith(() => FakeSettingsNotifier(initialSettings)),
+        settingsNotifierProvider.overrideWith(() {
+          return settingsNotifier = FakeSettingsNotifier(initialSettings);
+        }),
         cardNotifierProvider.overrideWith(FakeCardNotifier.new),
         notificationLogNotifierProvider.overrideWith(FakeNotificationLogNotifier.new),
       ],
@@ -174,6 +181,26 @@ void main() {
 
       // Bottom sheet should be dismissed immediately
       expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('Picking a distant theme from the sheet saves only that theme',
+        (tester) async {
+      await tester.pumpWidget(buildTestableScreen());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+
+      final satellaInSheet = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Satella'),
+      );
+      await tester.ensureVisible(satellaInSheet);
+      await tester.pumpAndSettle();
+      await tester.tap(satellaInSheet);
+      await tester.pumpAndSettle();
+
+      expect(settingsNotifier.savedThemePresets, ['satella']);
     });
 
     testWidgets('Theme Presets sheet renders in landscape without layout errors or overflow',

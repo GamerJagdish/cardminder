@@ -148,11 +148,15 @@ class _ThemePreviewScreenState extends ConsumerState<ThemePreviewScreen> {
   void _onPageChanged(int index) {
     if (_isViewingVariants) return;
     if (_currentPage == index) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _currentPage = index;
     });
 
+    // A theme picked from the sheet is saved before the carousel animates,
+    // so the pages passed on the way must not be applied.
+    if (_isProgrammaticAnimating) return;
+
+    HapticFeedback.selectionClick();
     if (_pageController.hasClients && _pageController.page?.round() != index) {
       _pageController.jumpToPage(index);
     }
