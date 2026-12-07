@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+
 import '../services/backup_crypto.dart';
 
 enum PasswordStrengthLevel { weak, fair, strong }
@@ -108,33 +110,45 @@ class PasswordStrength {
   }
 
   PasswordStrengthLevel get level {
-    final years = secondsToCrack / _secondsPerYear;
+    // Uses the same rounding as [crackTimeText], so "about 1 year" is never
+    // labelled weak and "about 1 thousand years" is never labelled fair.
+    final years = (secondsToCrack / _secondsPerYear).round();
     if (years < 1) return PasswordStrengthLevel.weak;
     if (years < 1000) return PasswordStrengthLevel.fair;
     return PasswordStrengthLevel.strong;
   }
 
-  /// Plain-language time, for example "about 3 weeks".
+  /// Plain-language time, for example "about 3 weeks". Each unit is rounded
+  /// before it is picked, so it never says "about 60 seconds".
   String get crackTimeText {
     final s = secondsToCrack;
-    if (s < 1) return 'under a second';
-    if (s < 60) return _about(s, 'second');
-    if (s < 3600) return _about(s / 60, 'minute');
-    if (s < 86400) return _about(s / 3600, 'hour');
-    final days = s / 86400;
+    if (s < 0.5) return 'under a second';
+
+    final seconds = s.round();
+    if (seconds < 60) return _about(seconds, 'second');
+    final minutes = (s / 60).round();
+    if (minutes < 60) return _about(minutes, 'minute');
+    final hours = (s / 3600).round();
+    if (hours < 24) return _about(hours, 'hour');
+    final days = (s / 86400).round();
     if (days < 14) return _about(days, 'day');
-    if (days < 60) return _about(days / 7, 'week');
-    if (days < 365) return _about(days / 30, 'month');
-    final years = s / _secondsPerYear;
+    final weeks = (s / (7 * 86400)).round();
+    if (weeks < 9) return _about(weeks, 'week');
+    final months = (s / (30 * 86400)).round();
+    if (months < 12) return _about(months, 'month');
+    final years = (s / _secondsPerYear).round();
     if (years < 1000) return _about(years, 'year');
-    if (years < 1e6) return 'about ${(years / 1000).round()} thousand years';
+    final thousands = (years / 1000).round();
+    if (thousands < 1000) return 'about $thousands thousand years';
     return 'millions of years';
   }
 
-  static String _about(double value, String unit) {
-    final n = value.round();
-    return 'about $n $unit${n == 1 ? '' : 's'}';
-  }
+  @visibleForTesting
+  factory PasswordStrength.fromSeconds(double seconds) =>
+      PasswordStrength._(seconds);
+
+  static String _about(int n, String unit) =>
+      'about $n $unit${n == 1 ? '' : 's'}';
 
   /// True for a well-known password, even when it is disguised with
   /// look-alike swaps ("p@ssw0rd"), extra digits or symbols ("password1!"),

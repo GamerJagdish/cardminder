@@ -60,5 +60,17 @@ void main() {
       expect(PasswordStrength.characterCount(emoji * 4), 4);
       expect(PasswordStrength.of(emoji * 8).level, PasswordStrengthLevel.weak);
     });
+
+    test('rounds before picking the unit', () {
+      const year = 365 * 24 * 3600.0;
+      PasswordStrength after(double seconds) =>
+          PasswordStrength.fromSeconds(seconds);
+
+      expect(after(59.6).crackTimeText, 'about 1 minute');
+      expect(after(364 * 86400.0).crackTimeText, 'about 1 year');
+      expect(after(999.7 * year).crackTimeText, 'about 1 thousand years');
+      expect(after(999.7 * year).level, PasswordStrengthLevel.strong);
+      expect(after(999700 * year).crackTimeText, 'millions of years');
+    });
   });
 }
