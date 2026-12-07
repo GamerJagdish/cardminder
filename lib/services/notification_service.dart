@@ -240,13 +240,23 @@ class NotificationService {
     AppSettings? settings,
   ) async {
     await init();
-    await _notificationsPlugin.cancelAll();
+    await _cancelCardReminders();
 
     final config = settings ?? SettingsStorage.load();
     if (!config.notificationsEnabled) return;
 
     for (var card in cards) {
       await _scheduleCardReminders(card, config);
+    }
+  }
+
+  /// Cancels pending card reminders only, so update notifications stay put.
+  static Future<void> _cancelCardReminders() async {
+    final pending = await _notificationsPlugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (request.payload?.startsWith('card:') ?? false) {
+        await _notificationsPlugin.cancel(id: request.id);
+      }
     }
   }
 
