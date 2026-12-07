@@ -17,6 +17,12 @@ class NotificationLog {
     required this.daysRemaining,
   });
 
+  /// Log text for a card with [daysRemaining] days left before deactivation.
+  static String messageFor(int daysRemaining) {
+    if (daysRemaining <= 0) return 'Card deactivated';
+    return '$daysRemaining day${daysRemaining == 1 ? '' : 's'} left until deactivation';
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

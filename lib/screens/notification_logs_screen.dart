@@ -381,7 +381,7 @@ class _SwipeableNotificationTile extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${log.daysRemaining} day${log.daysRemaining == 1 ? '' : 's'} left until deactivation',
+                              NotificationLog.messageFor(log.daysRemaining),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: log.isRead

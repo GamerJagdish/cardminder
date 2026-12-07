@@ -30,6 +30,8 @@ class NotificationLogService {
     return logs;
   }
 
+  /// Adds a log for each card that is close to or past its deadline.
+  /// Upcoming deadlines are logged once a day, a passed deadline only once.
   Future<bool> generateLogsForCards(List<CreditCard> cards) async {
     final existingLogs = loadLogs();
     final now = DateTime.now();
@@ -37,31 +39,58 @@ class NotificationLogService {
 
     for (var card in cards) {
       final days = card.daysRemaining;
-      if (days <= 30) {
-        // Check if log already exists for this card & threshold
-        final hasLog = existingLogs.any((l) =>
-            l.cardId == card.id &&
-            l.daysRemaining == days &&
-            l.timestamp.day == now.day &&
-            l.timestamp.month == now.month);
+      if (days > 30) continue;
 
-        if (!hasLog) {
-          final newLog = NotificationLog(
-            id: _uuid.v4(),
-            cardId: card.id,
-            cardName: card.cardName,
-            message:
-                '$days day${days == 1 ? '' : 's'} left until deactivation',
-            timestamp: now,
-            daysRemaining: days,
-            isRead: false,
-          );
-          await saveLog(newLog);
-          hasNew = true;
-        }
-      }
+      final alreadyLogged = days > 0
+          ? _hasLogToday(existingLogs, card.id, days, now)
+          : _hasDeactivationLog(existingLogs, card.id, days, now);
+      if (alreadyLogged) continue;
+
+      await saveLog(
+        NotificationLog(
+          id: _uuid.v4(),
+          cardId: card.id,
+          cardName: card.cardName,
+          message: NotificationLog.messageFor(days),
+          timestamp: now,
+          daysRemaining: days,
+        ),
+      );
+      hasNew = true;
     }
     return hasNew;
+  }
+
+  bool _hasLogToday(
+    List<NotificationLog> logs,
+    String cardId,
+    int days,
+    DateTime now,
+  ) {
+    return logs.any(
+      (l) =>
+          l.cardId == cardId &&
+          l.daysRemaining == days &&
+          l.timestamp.year == now.year &&
+          l.timestamp.month == now.month &&
+          l.timestamp.day == now.day,
+    );
+  }
+
+  /// Whether the card's current (already passed) deadline has been logged.
+  bool _hasDeactivationLog(
+    List<NotificationLog> logs,
+    String cardId,
+    int days,
+    DateTime now,
+  ) {
+    final deadline = DateTime(now.year, now.month, now.day + days);
+    return logs.any(
+      (l) =>
+          l.cardId == cardId &&
+          l.daysRemaining <= 0 &&
+          !l.timestamp.isBefore(deadline),
+    );
   }
 
   Future<void> saveLog(NotificationLog log) async {
