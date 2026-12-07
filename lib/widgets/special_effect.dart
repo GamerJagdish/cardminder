@@ -47,6 +47,7 @@ class _SpecialEffectOverlayState extends State<SpecialEffectOverlay>
   @override
   void dispose() {
     _entranceController.dispose();
+    SoundEffectService.dispose();
     super.dispose();
   }
 
