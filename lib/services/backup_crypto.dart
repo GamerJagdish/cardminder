@@ -1,0 +1,116 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:encrypt/encrypt.dart' as enc;
+import 'package:pointycastle/export.dart';
+
+/// Thrown when backup data cannot be decrypted: the PIN is wrong or the
+/// encrypted data is damaged. The two cases cannot be told apart.
+class BackupDecryptionException implements Exception {
+  const BackupDecryptionException();
+}
+
+/// Encrypts and decrypts the contents of CardMinder backup files.
+///
+/// Current format (`CMBK_V3:`): base64 of salt + nonce + AES-256-GCM output.
+/// The key is derived from the PIN with PBKDF2-HMAC-SHA256.
+///
+/// Legacy format (`CMBK_V2:`): AES-256-CBC with a fixed IV and a key of
+/// SHA-256 over the PIN and a constant salt. It is only read, never written.
+class BackupCrypto {
+  static const String currentHeader = 'CMBK_V3:';
+  static const String legacyHeader = 'CMBK_V2:';
+
+  static const int pbkdf2Iterations = 100000;
+  static const int _saltLength = 16;
+  static const int _nonceLength = 12;
+  static const int _keyLength = 32;
+  static const int _tagBits = 128;
+
+  /// Returns true if [content] starts with a known backup header.
+  static bool hasBackupHeader(String content) {
+    return content.startsWith(currentHeader) ||
+        content.startsWith(legacyHeader);
+  }
+
+  /// Encrypts [plainText] with [pin] and returns the backup file content.
+  static String encrypt(String plainText, String pin) {
+    final salt = _randomBytes(_saltLength);
+    final nonce = _randomBytes(_nonceLength);
+    final cipher = _gcmCipher(
+      forEncryption: true,
+      key: _deriveKey(pin, salt),
+      nonce: nonce,
+    );
+    final cipherText = cipher.process(utf8.encode(plainText));
+    final body = Uint8List.fromList([...salt, ...nonce, ...cipherText]);
+    return '$currentHeader${base64Encode(body)}';
+  }
+
+  /// Decrypts backup file [content] with [pin] and returns the plain text.
+  ///
+  /// Throws a [FormatException] if [content] has no known header, and a
+  /// [BackupDecryptionException] if the PIN is wrong or the data is damaged.
+  static String decrypt(String content, String pin) {
+    if (!hasBackupHeader(content)) {
+      throw const FormatException('Not a CardMinder backup.');
+    }
+    try {
+      if (content.startsWith(currentHeader)) {
+        return _decryptCurrent(content.substring(currentHeader.length), pin);
+      }
+      return _decryptLegacy(content.substring(legacyHeader.length), pin);
+    } catch (_) {
+      throw const BackupDecryptionException();
+    }
+  }
+
+  static String _decryptCurrent(String body, String pin) {
+    final bytes = base64Decode(body);
+    if (bytes.length < _saltLength + _nonceLength) {
+      throw const FormatException('Backup data is too short.');
+    }
+    final salt = bytes.sublist(0, _saltLength);
+    final nonce = bytes.sublist(_saltLength, _saltLength + _nonceLength);
+    final cipherText = bytes.sublist(_saltLength + _nonceLength);
+    final cipher = _gcmCipher(
+      forEncryption: false,
+      key: _deriveKey(pin, salt),
+      nonce: nonce,
+    );
+    return utf8.decode(cipher.process(cipherText));
+  }
+
+  static String _decryptLegacy(String body, String pin) {
+    final keyBytes =
+        sha256.convert(utf8.encode('$pin:CardMinder_Salt_2026!')).bytes;
+    final key = enc.Key(Uint8List.fromList(keyBytes));
+    final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
+    return encrypter.decrypt64(body, iv: enc.IV.fromUtf8('CM_IV_16_BYTES!!'));
+  }
+
+  static Uint8List _deriveKey(String pin, Uint8List salt) {
+    final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+      ..init(Pbkdf2Parameters(salt, pbkdf2Iterations, _keyLength));
+    return derivator.process(utf8.encode(pin));
+  }
+
+  static GCMBlockCipher _gcmCipher({
+    required bool forEncryption,
+    required Uint8List key,
+    required Uint8List nonce,
+  }) {
+    final params =
+        AEADParameters(KeyParameter(key), _tagBits, nonce, Uint8List(0));
+    return GCMBlockCipher(AESEngine())..init(forEncryption, params);
+  }
+
+  static Uint8List _randomBytes(int length) {
+    final random = Random.secure();
+    return Uint8List.fromList(
+      List<int>.generate(length, (_) => random.nextInt(256)),
+    );
+  }
+}

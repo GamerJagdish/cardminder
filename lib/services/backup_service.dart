@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
-import 'package:encrypt/encrypt.dart' as enc;
+import 'dart:isolate';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/credit_card.dart';
 import '../models/app_settings.dart';
+import 'backup_crypto.dart';
 
 class BackupData {
   final List<CreditCard> cards;
@@ -39,21 +39,8 @@ class BackupResult {
 }
 
 class BackupService {
-  static const String _headerTag = 'CMBK_V2:';
   static const MethodChannel _channel =
       MethodChannel('com.gamerjagdish.cardminder/file_utils');
-
-  static enc.Encrypter _getEncrypterForPin(String pin) {
-    // Derive 256-bit (32-byte) AES key using SHA-256 hash of pin + salt
-    final keyBytes =
-        sha256.convert(utf8.encode('$pin:CardMinder_Salt_2026!')).bytes;
-    final key = enc.Key(Uint8List.fromList(keyBytes));
-    return enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
-  }
-
-  static enc.IV _getIV() {
-    return enc.IV.fromUtf8('CM_IV_16_BYTES!!');
-  }
 
   /// Resolves the default persistent backup directory (public Documents/CardMinder on Android)
   static Future<String> getDefaultBackupDirectory() async {
@@ -152,11 +139,9 @@ class BackupService {
       };
 
       final jsonStr = jsonEncode(payload);
-      final encrypter = _getEncrypterForPin(userPin);
-      final iv = _getIV();
-      final encrypted = encrypter.encrypt(jsonStr, iv: iv);
-
-      final backupContent = '$_headerTag${encrypted.base64}';
+      // Key derivation is slow on purpose, so keep it off the UI thread.
+      final backupContent =
+          await Isolate.run(() => BackupCrypto.encrypt(jsonStr, userPin));
 
       final targetDirPath = await getEffectiveBackupDirectory(settings);
       final targetDir = Directory(targetDirPath);
@@ -237,10 +222,10 @@ class BackupService {
   static Future<bool> isValidBackupFile(File file) async {
     try {
       if (!await file.exists()) return false;
-      final stream = file.openRead(0, _headerTag.length + 10);
+      final stream = file.openRead(0, BackupCrypto.currentHeader.length);
       final bytes = await stream.first;
       final header = utf8.decode(bytes, allowMalformed: true);
-      return header.startsWith(_headerTag);
+      return BackupCrypto.hasBackupHeader(header);
     } catch (_) {
       return false;
     }
@@ -252,16 +237,8 @@ class BackupService {
     required String userPin,
   }) async {
     final rawContent = (await file.readAsString()).trim();
-
-    if (!rawContent.startsWith(_headerTag)) {
-      throw const FormatException('Invalid or unrecognized backup file format.');
-    }
-
-    final base64Encrypted = rawContent.substring(_headerTag.length);
-    final encrypter = _getEncrypterForPin(userPin);
-    final iv = _getIV();
-
-    final decryptedJsonStr = encrypter.decrypt64(base64Encrypted, iv: iv);
+    final decryptedJsonStr =
+        await Isolate.run(() => BackupCrypto.decrypt(rawContent, userPin));
     final Map<String, dynamic> dataMap = jsonDecode(decryptedJsonStr);
 
     if (dataMap['app'] != 'CardMinder') {
