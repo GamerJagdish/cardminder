@@ -15,20 +15,27 @@ class UpdateDownloadManager extends ChangeNotifier {
   String statusText = '';
   String? downloadedApkPath;
   HttpClient? _currentClient;
-  bool _isCancelled = false;
   DateTime _lastNotificationTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Increases with every new download and every cancel, so a download that
+  /// was cancelled can tell it is stale and leave newer state alone.
+  int _downloadId = 0;
 
   Future<void> startDownload(AppReleaseInfo release) async {
     if (isDownloading) return;
+
+    final downloadId = ++_downloadId;
+    bool isStale() => downloadId != _downloadId;
 
     currentRelease = release;
     isDownloading = true;
     progress = 0.0;
     statusText = 'Preparing download...';
     downloadedApkPath = null;
-    _isCancelled = false;
     notifyListeners();
 
+    final client = HttpClient()..userAgent = 'CardMinder-App';
+    _currentClient = client;
     IOSink? sink;
     File? partialFile;
 
@@ -41,16 +48,12 @@ class UpdateDownloadManager extends ChangeNotifier {
       await UpdateService.cleanupOldApksExcept(release.apkFileName);
 
       final finalFilePath = '${extDir.path}/${release.apkFileName}';
-      final tempFilePath = '$finalFilePath.download';
-      partialFile = File(tempFilePath);
-      if (await partialFile.exists()) {
-        await partialFile.delete();
-      }
+      // Each download writes to its own temp file, so a cancelled one can
+      // never touch the file of a newer one.
+      partialFile = File('$finalFilePath.$downloadId.download');
 
-      _currentClient = HttpClient();
-      _currentClient!.userAgent = 'CardMinder-App';
       final uri = Uri.parse(release.apkUrl);
-      final request = await _currentClient!.getUrl(uri);
+      final request = await client.getUrl(uri);
       request.headers.set(HttpHeaders.acceptHeader, 'application/octet-stream');
       final response = await request.close();
 
@@ -68,9 +71,7 @@ class UpdateDownloadManager extends ChangeNotifier {
       int receivedBytes = 0;
 
       await for (final chunk in response) {
-        if (_isCancelled) {
-          break;
-        }
+        if (isStale()) break;
         sink.add(chunk);
         receivedBytes += chunk.length;
 
@@ -101,14 +102,8 @@ class UpdateDownloadManager extends ChangeNotifier {
       await sink.close();
       sink = null;
 
-      if (_isCancelled) {
-        if (await partialFile.exists()) {
-          await partialFile.delete();
-        }
-        statusText = 'Download cancelled';
-        isDownloading = false;
-        notifyListeners();
-        await NotificationService.cancelUpdateNotification();
+      if (isStale()) {
+        await _deleteQuietly(partialFile);
         return;
       }
 
@@ -117,6 +112,7 @@ class UpdateDownloadManager extends ChangeNotifier {
         await finalFile.delete();
       }
       await partialFile.rename(finalFilePath);
+      if (isStale()) return;
 
       downloadedApkPath = finalFilePath;
       isDownloading = false;
@@ -129,33 +125,36 @@ class UpdateDownloadManager extends ChangeNotifier {
         filePath: finalFilePath,
       );
     } catch (e) {
-      if (sink != null) {
-        try {
-          await sink.close();
-        } catch (_) {}
-      }
-      if (partialFile != null && await partialFile.exists()) {
-        try {
-          await partialFile.delete();
-        } catch (_) {}
-      }
+      try {
+        await sink?.close();
+      } catch (_) {}
+      if (partialFile != null) await _deleteQuietly(partialFile);
+      if (isStale()) return;
+
       isDownloading = false;
       statusText = 'Download error: $e';
       notifyListeners();
       await NotificationService.cancelUpdateNotification();
     } finally {
-      _currentClient?.close(force: true);
-      _currentClient = null;
+      client.close(force: true);
+      if (identical(_currentClient, client)) _currentClient = null;
     }
   }
 
   void cancelDownload() {
     if (!isDownloading) return;
-    _isCancelled = true;
+    _downloadId++;
     isDownloading = false;
+    statusText = 'Download cancelled';
     _currentClient?.close(force: true);
     _currentClient = null;
     notifyListeners();
     NotificationService.cancelUpdateNotification();
+  }
+
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
   }
 }
