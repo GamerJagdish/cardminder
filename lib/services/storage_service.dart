@@ -5,12 +5,24 @@ import '../models/credit_card.dart';
 class StorageService {
   static const String _boxName = 'cards_box';
 
+  // Hive returns values sorted by key, so the card order is kept separately.
+  static const String _orderBoxName = 'card_order_box';
+  static const String _cardIdsKey = 'card_ids';
+  static const String _sortModeKey = 'sort_mode';
+
   static Future<void> init() async {
     await Hive.initFlutter();
+    await openBoxes();
+  }
+
+  /// Opens the boxes this service uses. Hive must already be initialised.
+  static Future<void> openBoxes() async {
     await Hive.openBox<String>(_boxName);
+    await Hive.openBox<String>(_orderBoxName);
   }
 
   Box<String> get _box => Hive.box<String>(_boxName);
+  Box<String> get _orderBox => Hive.box<String>(_orderBoxName);
 
   List<CreditCard> loadCards() {
     final cards = <CreditCard>[];
@@ -22,12 +34,17 @@ class StorageService {
         // Skip corrupted records
       }
     }
-    return cards;
+    return _inSavedOrder(cards);
   }
 
   Future<void> saveCard(CreditCard card) async {
     final jsonString = jsonEncode(card.toJson());
     await _box.put(card.id, jsonString);
+
+    final ids = _loadCardIds();
+    if (!ids.contains(card.id)) {
+      await _saveCardIds([...ids, card.id]);
+    }
   }
 
   Future<void> saveAllCards(List<CreditCard> cards) async {
@@ -36,13 +53,53 @@ class StorageService {
       final jsonString = jsonEncode(card.toJson());
       await _box.put(card.id, jsonString);
     }
+    await saveCardOrder(cards);
+  }
+
+  Future<void> saveCardOrder(List<CreditCard> cards) async {
+    await _saveCardIds(cards.map((card) => card.id).toList());
   }
 
   Future<void> deleteCard(String id) async {
     await _box.delete(id);
+    await _saveCardIds(_loadCardIds()..remove(id));
   }
 
   Future<void> clearAll() async {
     await _box.clear();
+    await _orderBox.clear();
+  }
+
+  String? loadSortMode() => _orderBox.get(_sortModeKey);
+
+  Future<void> saveSortMode(String sortMode) async {
+    await _orderBox.put(_sortModeKey, sortMode);
+  }
+
+  /// Puts [cards] in the saved order. Cards without a saved position (for
+  /// example data from older versions) go at the end.
+  List<CreditCard> _inSavedOrder(List<CreditCard> cards) {
+    final byId = {for (final card in cards) card.id: card};
+    final ordered = <CreditCard>[];
+    for (final id in _loadCardIds()) {
+      final card = byId.remove(id);
+      if (card != null) ordered.add(card);
+    }
+    ordered.addAll(byId.values);
+    return ordered;
+  }
+
+  List<String> _loadCardIds() {
+    final raw = _orderBox.get(_cardIdsKey);
+    if (raw == null) return [];
+    try {
+      return List<String>.from(jsonDecode(raw) as List);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveCardIds(List<String> ids) async {
+    await _orderBox.put(_cardIdsKey, jsonEncode(ids));
   }
 }

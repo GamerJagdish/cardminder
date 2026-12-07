@@ -104,7 +104,19 @@ class CardNotifier extends Notifier<CardState> {
   CardState build() {
     _storageService = ref.watch(storageServiceProvider);
     final loaded = _storageService.loadCards();
-    return CardState(cards: loaded, isLoading: false);
+    return CardState(
+      cards: loaded,
+      isLoading: false,
+      sortMode: _loadSortMode(),
+    );
+  }
+
+  SortMode _loadSortMode() {
+    final saved = _storageService.loadSortMode();
+    return SortMode.values.firstWhere(
+      (mode) => mode.name == saved,
+      orElse: () => SortMode.urgency,
+    );
   }
 
   void reloadCards() {
@@ -194,15 +206,17 @@ class CardNotifier extends Notifier<CardState> {
   Future<void> reorderCards(int oldIndex, int newIndex) async {
     final reordered = state.moveFilteredCard(oldIndex, newIndex);
     state = state.copyWith(cards: reordered, sortMode: SortMode.custom);
-    await _storageService.saveAllCards(reordered);
+    await _storageService.saveCardOrder(reordered);
+    await _storageService.saveSortMode(SortMode.custom.name);
     _syncExternalServices(reordered);
   }
 
-  void toggleSortMode() {
+  Future<void> toggleSortMode() async {
     final nextMode = state.sortMode == SortMode.urgency
         ? SortMode.custom
         : SortMode.urgency;
     state = state.copyWith(sortMode: nextMode);
+    await _storageService.saveSortMode(nextMode.name);
   }
 
   void _syncExternalServices(List<CreditCard> cards) {
