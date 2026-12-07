@@ -87,9 +87,13 @@ class BackupSettingsSection extends StatelessWidget {
                           ? settings.backupPath
                           : 'Resolving default storage...');
                   final isCustom = settings.backupPath.isNotEmpty;
-                  final isCustomMissing = snapshot.hasData &&
-                      BackupService.isCustomFolderMissing(
-                          settings, snapshot.data!);
+                  // Wait for the current lookup: while it runs, the
+                  // snapshot still holds the previous folder.
+                  final isCustomMissing =
+                      snapshot.connectionState == ConnectionState.done &&
+                          snapshot.hasData &&
+                          BackupService.isCustomFolderMissing(
+                              settings, snapshot.data!);
 
                   return Material(
                     color: Colors.transparent,
