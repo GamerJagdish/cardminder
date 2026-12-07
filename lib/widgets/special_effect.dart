@@ -443,7 +443,7 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
     with TickerProviderStateMixin {
   static const double _clownSize = 100.0;
 
-  bool _initialized = false;
+  Size? _screenSize;
   late final ValueNotifier<_ClownPhysicsState> _physicsNotifier;
 
   // Fling momentum ticker
@@ -618,6 +618,20 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
     })..start();
   }
 
+  /// Moves the clown back inside [screenSize] after a rotation or resize.
+  void _keepClownOnScreen(Size screenSize) {
+    // A running fling still uses the old screen bounds.
+    _stopFling();
+    final position = _physicsNotifier.value.position;
+    _physicsNotifier.value = _physicsNotifier.value.copyWith(
+      position: Offset(
+        position.dx.clamp(0.0, math.max(0.0, screenSize.width - _clownSize)),
+        position.dy.clamp(0.0, math.max(0.0, screenSize.height - _clownSize)),
+      ),
+    );
+    _animateTiltToRest();
+  }
+
   void _onClownTap() {
     _honkCount++;
     SoundEffectService.playHonk();
@@ -678,7 +692,7 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
       builder: (context, constraints) {
         final screenSize = Size(constraints.maxWidth, constraints.maxHeight);
 
-        if (!_initialized) {
+        if (_screenSize == null) {
           _physicsNotifier.value = _ClownPhysicsState(
             position: Offset(
               (screenSize.width - _clownSize) / 2,
@@ -687,8 +701,10 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
             tiltX: 0.0,
             tiltY: 0.0,
           );
-          _initialized = true;
+        } else if (_screenSize != screenSize) {
+          _keepClownOnScreen(screenSize);
         }
+        _screenSize = screenSize;
 
         const minX = 0.0;
         final maxX = screenSize.width - _clownSize;
