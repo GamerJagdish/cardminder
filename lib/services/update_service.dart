@@ -94,84 +94,88 @@ class UpdateService {
   }
 
   /// Fetches latest release metadata directly from GitHub API with asset details.
+  ///
+  /// Returns null when the latest release has no APK. Throws when the request
+  /// fails, so callers never mistake an error for "no update".
   static Future<AppReleaseInfo?> fetchReleaseDetails({
     List<String>? supportedAbis,
   }) async {
-    HttpClient? client;
+    final client = HttpClient()
+      ..userAgent = 'CardMinder-App'
+      ..connectionTimeout = const Duration(seconds: 15);
     try {
-      client = HttpClient();
-      client.userAgent = 'CardMinder-App';
       final uri = Uri.parse(
           'https://api.github.com/repos/$owner/$repo/releases/latest');
       final request = await client.getUrl(uri);
       request.headers
           .set(HttpHeaders.acceptHeader, 'application/vnd.github.v3+json');
       final response = await request.close();
+      if (response.statusCode != 200) {
+        throw HttpException('GitHub returned HTTP ${response.statusCode}',
+            uri: uri);
+      }
 
-      if (response.statusCode == 200) {
-        final respStr = await response.transform(utf8.decoder).join();
-        final data = jsonDecode(respStr) as Map<String, dynamic>;
-        final tagName = (data['tag_name'] as String? ?? '').trim();
-        final version = tagName.startsWith('v.')
-            ? tagName.substring(2)
-            : tagName.startsWith('v')
-                ? tagName.substring(1)
-                : tagName;
-        final body = (data['body'] as String? ?? '').trim();
-        final assets = (data['assets'] as List<dynamic>?) ?? [];
+      final respStr = await response.transform(utf8.decoder).join();
+      final data = jsonDecode(respStr) as Map<String, dynamic>;
+      final tagName = (data['tag_name'] as String? ?? '').trim();
+      final version = tagName.startsWith('v.')
+          ? tagName.substring(2)
+          : tagName.startsWith('v')
+              ? tagName.substring(1)
+              : tagName;
+      final body = (data['body'] as String? ?? '').trim();
+      final assets = (data['assets'] as List<dynamic>?) ?? [];
 
-        Map<String, dynamic>? targetAsset;
+      Map<String, dynamic>? targetAsset;
 
-        // 1. Check supported ABIs
-        if (supportedAbis != null && supportedAbis.isNotEmpty) {
-          for (final abi in supportedAbis) {
-            for (final a in assets) {
-              final name = (a['name'] as String? ?? '').toLowerCase();
-              if (name.endsWith('.apk') && name.contains(abi.toLowerCase())) {
-                targetAsset = a as Map<String, dynamic>;
-                break;
-              }
-            }
-            if (targetAsset != null) break;
-          }
-        }
-
-        // 2. Generic APK fallback
-        if (targetAsset == null) {
+      // 1. Check supported ABIs
+      if (supportedAbis != null && supportedAbis.isNotEmpty) {
+        for (final abi in supportedAbis) {
           for (final a in assets) {
             final name = (a['name'] as String? ?? '').toLowerCase();
-            if (name.endsWith('.apk')) {
+            if (name.endsWith('.apk') && name.contains(abi.toLowerCase())) {
               targetAsset = a as Map<String, dynamic>;
               break;
             }
           }
-        }
-
-        if (targetAsset != null) {
-          final apkUrl = (targetAsset['browser_download_url'] ??
-                  targetAsset['url'] ??
-                  '') as String;
-          final apkFileName =
-              targetAsset['name'] as String? ?? 'cardminder.apk';
-          final apkSizeBytes = targetAsset['size'] as int? ?? 0;
-          final publishedAtRaw =
-              (data['published_at'] ?? data['created_at']) as String?;
-          final publishedAt =
-              publishedAtRaw != null ? DateTime.tryParse(publishedAtRaw) : null;
-
-          return AppReleaseInfo(
-            version: version,
-            apkUrl: apkUrl,
-            releaseNotes: body,
-            apkFileName: apkFileName,
-            apkSizeBytes: apkSizeBytes,
-            publishedAt: publishedAt,
-          );
+          if (targetAsset != null) break;
         }
       }
-    } catch (_) {
+
+      // 2. Generic APK fallback
+      if (targetAsset == null) {
+        for (final a in assets) {
+          final name = (a['name'] as String? ?? '').toLowerCase();
+          if (name.endsWith('.apk')) {
+            targetAsset = a as Map<String, dynamic>;
+            break;
+          }
+        }
+      }
+
+      if (targetAsset != null) {
+        final apkUrl = (targetAsset['browser_download_url'] ??
+                targetAsset['url'] ??
+                '') as String;
+        final apkFileName =
+            targetAsset['name'] as String? ?? 'cardminder.apk';
+        final apkSizeBytes = targetAsset['size'] as int? ?? 0;
+        final publishedAtRaw =
+            (data['published_at'] ?? data['created_at']) as String?;
+        final publishedAt =
+            publishedAtRaw != null ? DateTime.tryParse(publishedAtRaw) : null;
+
+        return AppReleaseInfo(
+          version: version,
+          apkUrl: apkUrl,
+          releaseNotes: body,
+          apkFileName: apkFileName,
+          apkSizeBytes: apkSizeBytes,
+          publishedAt: publishedAt,
+        );
+      }
     } finally {
-      client?.close();
+      client.close();
     }
     return null;
   }
@@ -196,28 +200,7 @@ class UpdateService {
       final updater = GithubReleaseApkUpdater();
       final supportedAbis = await updater.getSupportedAbis();
 
-      AppReleaseInfo? release =
-          await fetchReleaseDetails(supportedAbis: supportedAbis);
-
-      if (release == null) {
-        final apiService = GithubApiService();
-        final fallbackRelease = await apiService.getLatestGithubAPKRelease(
-          ownerGithub: owner,
-          repositoryGithub: repo,
-          apkKeyName: '',
-          supportedAbis: supportedAbis,
-        );
-
-        if (fallbackRelease != null) {
-          release = AppReleaseInfo(
-            version: fallbackRelease.version,
-            apkUrl: fallbackRelease.apkUrl,
-            releaseNotes: fallbackRelease.releaseNote,
-            apkFileName: 'cardminder-v${fallbackRelease.version}.apk',
-            apkSizeBytes: 0,
-          );
-        }
-      }
+      final release = await fetchReleaseDetails(supportedAbis: supportedAbis);
 
       if (release == null) {
         if (showNoUpdateMessage && context.mounted) {
@@ -247,7 +230,7 @@ class UpdateService {
           context: context,
           barrierDismissible: true,
           builder: (dialogCtx) => UpdateScreen(
-            release: release!,
+            release: release,
             updater: updater,
             currentVersion: currentVersion,
           ),
@@ -262,12 +245,13 @@ class UpdateService {
         }
       }
     } catch (e) {
+      debugPrint('Update check failed: $e');
       if (context.mounted) {
         showAppErrorSnackBar(
           context,
           title: 'Update Check Failed',
           message:
-              'Unable to check for updates. Please check your internet connection.',
+              "Couldn't check for updates. Check your internet connection and try again.",
         );
       }
     }
