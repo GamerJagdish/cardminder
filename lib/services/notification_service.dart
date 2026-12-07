@@ -281,13 +281,14 @@ class NotificationService {
     }
   }
 
-  /// Cancels pending card reminders only, so update notifications stay put.
+  /// Cancels every scheduled reminder, including ones scheduled by older
+  /// app versions with other ids. Update notifications are shown, never
+  /// scheduled, so they aren't affected.
   static Future<void> _cancelCardReminders() async {
     final pending = await _notificationsPlugin.pendingNotificationRequests();
     for (final request in pending) {
-      if (request.payload?.startsWith('card:') ?? false) {
-        await _notificationsPlugin.cancel(id: request.id);
-      }
+      if (request.id == _debugScheduledId) continue;
+      await _notificationsPlugin.cancel(id: request.id);
     }
   }
 
