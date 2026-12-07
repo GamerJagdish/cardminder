@@ -17,7 +17,7 @@ class FakeSettingsNotifier extends SettingsNotifier {
 
 class FakeCardNotifier extends CardNotifier {
   @override
-  CardState build() => CardState(cards: [], isLoading: false);
+  CardState build() => CardState(cards: []);
 }
 
 void main() {

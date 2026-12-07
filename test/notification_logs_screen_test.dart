@@ -48,7 +48,7 @@ class MockCardNotifier extends CardNotifier {
 
   @override
   CardState build() {
-    return CardState(cards: initialCards, isLoading: false);
+    return CardState(cards: initialCards);
   }
 }
 

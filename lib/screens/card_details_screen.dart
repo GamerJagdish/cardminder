@@ -100,24 +100,24 @@ class _CardDetailsScreenState extends ConsumerState<CardDetailsScreen>
   @override
   Widget build(BuildContext context) {
     final cardState = ref.watch(cardNotifierProvider);
-    final filteredCards = cardState.filteredCards;
+    final displayedCards = cardState.displayedCards;
     final activeIndex =
-        filteredCards.indexWhere((c) => c.id == _currentCardId);
+        displayedCards.indexWhere((c) => c.id == _currentCardId);
     final currentIndex = activeIndex != -1
         ? activeIndex
-        : (filteredCards.isNotEmpty ? 0 : -1);
+        : (displayedCards.isNotEmpty ? 0 : -1);
 
     final currentCard = currentIndex != -1
-        ? filteredCards[currentIndex]
+        ? displayedCards[currentIndex]
         : cardState.cards.firstWhere(
             (c) => c.id == _currentCardId,
             orElse: () => widget.card,
           );
 
     final hasPrev = currentIndex > 0;
-    final hasNext = currentIndex < filteredCards.length - 1;
-    final prevCard = hasPrev ? filteredCards[currentIndex - 1] : null;
-    final nextCard = hasNext ? filteredCards[currentIndex + 1] : null;
+    final hasNext = currentIndex < displayedCards.length - 1;
+    final prevCard = hasPrev ? displayedCards[currentIndex - 1] : null;
+    final nextCard = hasNext ? displayedCards[currentIndex + 1] : null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return PopScope(

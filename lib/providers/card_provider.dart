@@ -5,92 +5,39 @@ import '../services/storage_service.dart';
 import '../services/widget_service.dart';
 import '../services/notification_service.dart';
 
-enum FilterType { all, actionRequired, safe }
-
 enum SortMode { urgency, custom }
 
 class CardState {
   final List<CreditCard> cards;
-  final bool isLoading;
-  final String searchQuery;
-  final FilterType filter;
   final SortMode sortMode;
 
   CardState({
     required this.cards,
-    this.isLoading = false,
-    this.searchQuery = '',
-    this.filter = FilterType.all,
     this.sortMode = SortMode.urgency,
   });
 
-  List<CreditCard> get filteredCards {
-    final list = cards.where((card) {
-      // Apply Search Filter
-      if (searchQuery.isNotEmpty) {
-        final query = searchQuery.toLowerCase();
-        final matchesName = card.cardName.toLowerCase().contains(query);
-        final matchesDigits = card.lastFourDigits?.contains(query) ?? false;
-        final matchesBank = card.bankName?.toLowerCase().contains(query) ?? false;
-        if (!matchesName && !matchesDigits && !matchesBank) return false;
-      }
-
-      // Apply Urgency Category Filter
-      switch (filter) {
-        case FilterType.actionRequired:
-          return card.daysRemaining <= 30;
-        case FilterType.safe:
-          return card.daysRemaining > 30;
-        case FilterType.all:
-          return true;
-      }
-    }).toList();
-
+  /// Cards in the order they are shown: by urgency, or in the user's order.
+  List<CreditCard> get displayedCards {
+    final list = List<CreditCard>.of(cards);
     if (sortMode == SortMode.urgency) {
-      list.sort(_byUrgency);
+      list.sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
     }
     return list;
   }
 
-  /// Returns all cards with the card at [oldIndex] of [filteredCards] moved
-  /// to [newIndex]. Cards hidden by the search or filter keep their places.
-  List<CreditCard> moveFilteredCard(int oldIndex, int newIndex) {
-    final visible = filteredCards;
-    final reordered = List<CreditCard>.of(visible);
+  /// Returns [displayedCards] with the card at [oldIndex] moved to [newIndex].
+  List<CreditCard> moveCard(int oldIndex, int newIndex) {
+    final reordered = displayedCards;
     reordered.insert(newIndex, reordered.removeAt(oldIndex));
-
-    final base = List<CreditCard>.of(cards);
-    if (sortMode == SortMode.urgency) {
-      base.sort(_byUrgency);
-    }
-
-    final visibleIds = visible.map((card) => card.id).toSet();
-    var next = 0;
-    return [
-      for (final card in base)
-        visibleIds.contains(card.id) ? reordered[next++] : card,
-    ];
+    return reordered;
   }
-
-  static int _byUrgency(CreditCard a, CreditCard b) =>
-      a.daysRemaining.compareTo(b.daysRemaining);
-
-  int get totalCards => cards.length;
-  int get actionRequiredCount => cards.where((c) => c.daysRemaining <= 30).length;
-  int get safeCount => cards.where((c) => c.daysRemaining > 30).length;
 
   CardState copyWith({
     List<CreditCard>? cards,
-    bool? isLoading,
-    String? searchQuery,
-    FilterType? filter,
     SortMode? sortMode,
   }) {
     return CardState(
       cards: cards ?? this.cards,
-      isLoading: isLoading ?? this.isLoading,
-      searchQuery: searchQuery ?? this.searchQuery,
-      filter: filter ?? this.filter,
       sortMode: sortMode ?? this.sortMode,
     );
   }
@@ -106,7 +53,6 @@ class CardNotifier extends Notifier<CardState> {
     final loaded = _storageService.loadCards();
     return CardState(
       cards: loaded,
-      isLoading: false,
       sortMode: _loadSortMode(),
     );
   }
@@ -121,7 +67,7 @@ class CardNotifier extends Notifier<CardState> {
 
   void reloadCards() {
     final loaded = _storageService.loadCards();
-    state = state.copyWith(cards: loaded, isLoading: false);
+    state = state.copyWith(cards: loaded);
     _syncExternalServices(loaded);
   }
 
@@ -198,18 +144,10 @@ class CardNotifier extends Notifier<CardState> {
     state = state.copyWith();
   }
 
-  void setSearchQuery(String query) {
-    state = state.copyWith(searchQuery: query);
-  }
-
-  void setFilter(FilterType filter) {
-    state = state.copyWith(filter: filter);
-  }
-
   /// [newIndex] comes from onReorderItem, which already accounts for the
   /// removed item, so it is used as is.
   Future<void> reorderCards(int oldIndex, int newIndex) async {
-    final reordered = state.moveFilteredCard(oldIndex, newIndex);
+    final reordered = state.moveCard(oldIndex, newIndex);
     state = state.copyWith(cards: reordered, sortMode: SortMode.custom);
     await _storageService.saveCardOrder(reordered);
     await _storageService.saveSortMode(SortMode.custom.name);

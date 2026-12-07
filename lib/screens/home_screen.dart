@@ -223,7 +223,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _syncSelectedCard(String? closedCardId) {
     if (closedCardId == null || !mounted) return;
-    final currentCards = ref.read(cardNotifierProvider).filteredCards;
+    final currentCards = ref.read(cardNotifierProvider).displayedCards;
     final targetIdx = currentCards.indexWhere((c) => c.id == closedCardId);
     if (targetIdx != -1) {
       if (_homeScrollController.hasClients && _homeScrollController.offset > 0) {

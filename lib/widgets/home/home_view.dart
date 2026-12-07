@@ -210,7 +210,7 @@ class _HomeViewState extends ConsumerState<HomeView> with RouteAware {
 
   void _syncSelectedCard(String? closedCardId) {
     if (closedCardId == null || !mounted) return;
-    final currentCards = ref.read(cardNotifierProvider).filteredCards;
+    final currentCards = ref.read(cardNotifierProvider).displayedCards;
     final targetIdx = currentCards.indexWhere((c) => c.id == closedCardId);
     if (targetIdx != -1) {
       if (_scrollController.hasClients && _scrollController.offset > 0) {
@@ -238,7 +238,7 @@ class _HomeViewState extends ConsumerState<HomeView> with RouteAware {
           if (addedCards.isNotEmpty) {
             final addedCard = addedCards.first;
             final targetIndex =
-                next.filteredCards.indexWhere((c) => c.id == addedCard.id);
+                next.displayedCards.indexWhere((c) => c.id == addedCard.id);
             if (targetIndex != -1) {
               setState(() {
                 _currentPage = targetIndex;
@@ -253,7 +253,7 @@ class _HomeViewState extends ConsumerState<HomeView> with RouteAware {
     }
 
     final state = ref.watch(cardNotifierProvider);
-    final rawCards = state.filteredCards;
+    final rawCards = state.displayedCards;
     final cards = (widget.isPreview && rawCards.isEmpty)
         ? HomeView.samplePreviewCards
         : rawCards;
