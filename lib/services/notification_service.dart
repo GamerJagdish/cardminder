@@ -32,9 +32,11 @@ class NotificationService {
   /// Clears initial card launch ID after it has been consumed.
   static void clearInitialCardLaunchId() => _initialCardLaunchId = null;
 
+  static const String _reminderChannelId = 'cardminder_channel';
+
   static const NotificationDetails _notificationDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'cardminder_channel',
+      _reminderChannelId,
       'Card Expiry Reminders',
       channelDescription:
           'Notifications for upcoming card transaction deadlines',
@@ -276,8 +278,8 @@ class NotificationService {
     final config = settings ?? SettingsStorage.load();
     if (!config.notificationsEnabled) return;
 
-    for (var i = 0; i < cards.length; i++) {
-      await _scheduleCardReminders(cards[i], i, config);
+    for (final card in cards) {
+      await _scheduleCardReminders(card, config);
     }
   }
 
@@ -295,17 +297,23 @@ class NotificationService {
   /// Removes reminders already shown in the tray for cards that were deleted
   /// or no longer need one (for example a card that was just marked as used).
   static Future<void> _dismissOutdatedReminders(List<CreditCard> cards) async {
-    final cardsById = {for (final card in cards) card.id: card};
+    final cardByReminderId = {
+      for (final card in cards)
+        for (var i = 0; i < _reminderDays.length; i++)
+          reminderId(card.id, i): card,
+    };
+
     final active = await _notificationsPlugin.getActiveNotifications();
     for (final notification in active) {
-      final payload = notification.payload;
-      if (payload == null || !payload.startsWith('card:')) continue;
+      final id = notification.id;
+      if (id == null || notification.channelId != _reminderChannelId) continue;
+      if (id == _debugImmediateId || id == _debugScheduledId) continue;
 
-      final card = cardsById[payload.substring('card:'.length)];
+      final card = cardByReminderId[id];
       final stillRelevant =
           card != null && card.daysRemaining <= _reminderDays.first;
-      if (!stillRelevant && notification.id != null) {
-        await _notificationsPlugin.cancel(id: notification.id!);
+      if (!stillRelevant) {
+        await _notificationsPlugin.cancel(id: id);
       }
     }
   }
@@ -316,10 +324,16 @@ class NotificationService {
   /// Card reminder ids start above the fixed update and debug ids.
   static const int _firstReminderId = 100000;
 
-  /// Unique id for reminder [reminderIndex] of the card at [cardIndex].
+  /// Id for reminder [reminderIndex] of the card with [cardId]. It depends
+  /// only on the card id, so it stays the same when cards are reordered.
   @visibleForTesting
-  static int reminderId(int cardIndex, int reminderIndex) =>
-      _firstReminderId + cardIndex * _reminderDays.length + reminderIndex;
+  static int reminderId(String cardId, int reminderIndex) {
+    var hash = 0;
+    for (final unit in cardId.codeUnits) {
+      hash = (hash * 31 + unit) % 100000000;
+    }
+    return _firstReminderId + hash * _reminderDays.length + reminderIndex;
+  }
 
   static bool _isReminderEnabled(AppSettings settings, int daysBefore) =>
       switch (daysBefore) {
@@ -331,14 +345,14 @@ class NotificationService {
       };
 
   static Future<void> _scheduleCardReminders(
-      CreditCard card, int cardIndex, AppSettings settings) async {
+      CreditCard card, AppSettings settings) async {
     final deactivationDate = card.deactivationDate;
     final now = DateTime.now();
 
     for (var i = 0; i < _reminderDays.length; i++) {
       final daysBefore = _reminderDays[i];
       if (!_isReminderEnabled(settings, daysBefore)) continue;
-      final notificationId = reminderId(cardIndex, i);
+      final notificationId = reminderId(card.id, i);
 
       // Fire at 9:00 AM local time on the reminder day; skip passed ones.
       final reminderDate = DateTime(
