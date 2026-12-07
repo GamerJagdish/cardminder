@@ -198,7 +198,7 @@ class _CardTileBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${card.daysRemaining}d',
+              '${card.displayDaysRemaining}d',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,

@@ -73,7 +73,7 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
             views.setImageViewBitmap(R.id.widget_card_image, cardBmp)
 
             // Days Remaining Text
-            views.setTextViewText(R.id.widget_days, "${days}d")
+            views.setTextViewText(R.id.widget_days, "${days.coerceAtLeast(0)}d")
 
             // Urgency Status Pill (High-contrast text colors following device theme)
             val (pillRes, pillTextColorRes, statusLabel) = getUrgencyStyle(status, days)

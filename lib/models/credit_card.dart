@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
@@ -124,6 +125,10 @@ class CreditCard {
     final today = DateTime.utc(now.year, now.month, now.day);
     return deactivationDate.difference(today).inDays;
   }
+
+  /// Days left as shown to the user: never below zero, since an expired card
+  /// is already labelled as expired.
+  int get displayDaysRemaining => math.max(0, daysRemaining);
 
   /// Percentage elapsed of the deactivation period (0.0 = just used, 1.0 = period passed)
   double get elapsedProgress {

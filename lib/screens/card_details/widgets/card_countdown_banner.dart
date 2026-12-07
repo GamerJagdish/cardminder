@@ -126,7 +126,7 @@ class CardCountdownBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     AnimatedOdometerText(
-                      value: card.daysRemaining,
+                      value: card.displayDaysRemaining,
                       style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.w800,

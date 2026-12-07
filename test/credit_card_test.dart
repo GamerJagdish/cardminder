@@ -66,6 +66,18 @@ void main() {
       expect(card.daysRemainingOn(DateTime(2026, 12, 3)), equals(-5));
     });
 
+    test('Shows zero days left for an expired card', () {
+      final card = CreditCard(
+        id: '6',
+        cardName: 'Expired Card',
+        lastTransactionDate: DateTime.now().subtract(const Duration(days: 380)),
+      );
+
+      expect(card.daysRemaining, isNegative);
+      expect(card.displayDaysRemaining, equals(0));
+      expect(card.status, equals(UrgencyStatus.expired));
+    });
+
     test('Deadline ignores the time of day of the last transaction', () {
       final card = CreditCard(
         id: '5',
