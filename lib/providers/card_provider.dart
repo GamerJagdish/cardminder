@@ -166,10 +166,9 @@ class CardNotifier extends Notifier<CardState> {
     state = state.copyWith(filter: filter);
   }
 
+  /// [newIndex] comes from onReorderItem, which already accounts for the
+  /// removed item, so it is used as is.
   Future<void> reorderCards(int oldIndex, int newIndex) async {
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
-    }
     final currentList = List<CreditCard>.from(state.filteredCards);
     final item = currentList.removeAt(oldIndex);
     currentList.insert(newIndex, item);
