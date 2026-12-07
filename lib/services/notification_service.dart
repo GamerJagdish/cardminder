@@ -67,15 +67,9 @@ class NotificationService {
       try {
         final timeZoneInfo = await FlutterTimezone.getLocalTimezone()
             .timeout(const Duration(seconds: 2));
-        final timeZoneName = timeZoneInfo.identifier;
-        tz.setLocalLocation(tz.getLocation(timeZoneName));
+        tz.setLocalLocation(tz.getLocation(timeZoneInfo.identifier));
       } catch (_) {
-        try {
-          final dynamic timeZoneInfo = await FlutterTimezone.getLocalTimezone()
-              .timeout(const Duration(seconds: 2));
-          final String timeZoneName = timeZoneInfo.toString();
-          tz.setLocalLocation(tz.getLocation(timeZoneName));
-        } catch (_) {}
+        // Unknown or unavailable time zone: reminders fall back to UTC.
       }
     }
 
