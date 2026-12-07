@@ -207,6 +207,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     if (pin == null || pin.isEmpty) return;
 
+    // Encryption takes a moment, so let the user know it has started.
+    if (context.mounted) {
+      showAppInfoSnackBar(
+        context,
+        title: 'Creating Backup...',
+        message: 'Encrypting your cards with your PIN.',
+      );
+    }
+
     final result = await BackupService.createLocalBackup(
       cards: cards,
       settings: settings,
