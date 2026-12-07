@@ -26,7 +26,7 @@ class SpecialEffectOverlay extends StatefulWidget {
 class _SpecialEffectOverlayState extends State<SpecialEffectOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entranceController;
-  late final Animation<double> _backdropFade;
+  late final CurvedAnimation _backdropFade;
 
   @override
   void initState() {
@@ -46,6 +46,7 @@ class _SpecialEffectOverlayState extends State<SpecialEffectOverlay>
 
   @override
   void dispose() {
+    _backdropFade.dispose();
     _entranceController.dispose();
     SoundEffectService.dispose();
     super.dispose();
