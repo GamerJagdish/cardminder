@@ -222,10 +222,23 @@ class NotificationService {
     } catch (_) {}
   }
 
+  static Future<void> _lastSync = Future.value();
+
+  /// Reschedules all card reminders. Calls run one at a time, in call order,
+  /// so the most recent call always decides what ends up scheduled.
   static Future<void> syncCardNotifications(
     List<CreditCard> cards, {
     AppSettings? settings,
-  }) async {
+  }) {
+    final sync = _lastSync.then((_) => _syncNow(cards, settings));
+    _lastSync = sync.catchError((_) {});
+    return sync;
+  }
+
+  static Future<void> _syncNow(
+    List<CreditCard> cards,
+    AppSettings? settings,
+  ) async {
     await init();
     await _notificationsPlugin.cancelAll();
 
