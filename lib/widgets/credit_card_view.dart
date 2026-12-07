@@ -49,8 +49,11 @@ class CreditCardView extends StatefulWidget {
 class _CreditCardViewState extends State<CreditCardView>
     with TickerProviderStateMixin {
   late AnimationController _springController;
+  late CurvedAnimation _springCurve;
+  final _springTween = Tween<Offset>(begin: Offset.zero, end: Offset.zero);
   late Animation<Offset> _springAnimation;
   late AnimationController _breathingController;
+  late CurvedAnimation _breathingCurve;
   late Animation<double> _breathingAnimation;
   Offset _currentOffset = Offset.zero;
   bool _isInteracting = false;
@@ -65,28 +68,27 @@ class _CreditCardViewState extends State<CreditCardView>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _springAnimation = Tween<Offset>(
-      begin: Offset.zero,
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
+    _springCurve = CurvedAnimation(
       parent: _springController,
-      curve: Curves.elasticOut,
-    ))..addListener(() {
-      setState(() {
-        _currentOffset = _springAnimation.value;
+      curve: Curves.easeOutCubic,
+    );
+    _springAnimation = _springTween.animate(_springCurve)
+      ..addListener(() {
+        setState(() {
+          _currentOffset = _springAnimation.value;
+        });
       });
-    });
 
     _breathingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
     );
-    _breathingAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _breathingController,
-        curve: Curves.easeInOutSine,
-      ),
+    _breathingCurve = CurvedAnimation(
+      parent: _breathingController,
+      curve: Curves.easeInOutSine,
     );
+    _breathingAnimation =
+        Tween<double>(begin: 0.0, end: 1.0).animate(_breathingCurve);
 
     if (_isUrgent(widget.card)) {
       _breathingController.repeat(reverse: true);
@@ -125,7 +127,9 @@ class _CreditCardViewState extends State<CreditCardView>
   @override
   void dispose() {
     _longPressTimer?.cancel();
+    _springCurve.dispose();
     _springController.dispose();
+    _breathingCurve.dispose();
     _breathingController.dispose();
     super.dispose();
   }
@@ -160,13 +164,7 @@ class _CreditCardViewState extends State<CreditCardView>
       _resetTiltImmediately();
       return;
     }
-    _springAnimation = Tween<Offset>(
-      begin: _currentOffset,
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _springController,
-      curve: Curves.easeOutCubic,
-    ));
+    _springTween.begin = _currentOffset;
     _springController.forward(from: 0.0);
   }
 

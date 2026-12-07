@@ -39,6 +39,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('card tilts while pressed and springs back flat after each release',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: Center(child: CreditCardView(card: testCard)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tiltFinder = find.descendant(
+        of: find.byType(CreditCardView),
+        matching: find.byWidgetPredicate(
+          (w) => w is Transform && w.alignment == Alignment.center,
+        ),
+      );
+      Matrix4 tilt() => tester.widget<Transform>(tiltFinder.first).transform;
+      final flat = tilt().clone();
+      final corner = tester.getTopLeft(find.byType(CreditCardView)) +
+          const Offset(10, 10);
+
+      for (var i = 0; i < 2; i++) {
+        final gesture = await tester.startGesture(corner);
+        await tester.pump();
+        expect(tilt(), isNot(equals(flat)));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(tilt(), equals(flat));
+      }
+    });
+
     testWidgets('renders CreditCardView with isFrosted true and BackdropFilter without error',
         (WidgetTester tester) async {
       await tester.pumpWidget(
