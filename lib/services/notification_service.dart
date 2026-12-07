@@ -245,8 +245,8 @@ class NotificationService {
     final config = settings ?? SettingsStorage.load();
     if (!config.notificationsEnabled) return;
 
-    for (var card in cards) {
-      await _scheduleCardReminders(card, config);
+    for (var i = 0; i < cards.length; i++) {
+      await _scheduleCardReminders(cards[i], i, config);
     }
   }
 
@@ -260,32 +260,35 @@ class NotificationService {
     }
   }
 
+  /// How many days before the deadline each reminder fires.
+  static const List<int> _reminderDays = [30, 14, 7, 1];
+
+  /// Card reminder ids start above the fixed update and debug ids.
+  static const int _firstReminderId = 100000;
+
+  /// Unique id for reminder [reminderIndex] of the card at [cardIndex].
+  @visibleForTesting
+  static int reminderId(int cardIndex, int reminderIndex) =>
+      _firstReminderId + cardIndex * _reminderDays.length + reminderIndex;
+
+  static bool _isReminderEnabled(AppSettings settings, int daysBefore) =>
+      switch (daysBefore) {
+        30 => settings.notify30Days,
+        14 => settings.notify14Days,
+        7 => settings.notify7Days,
+        1 => settings.notify1Day,
+        _ => false,
+      };
+
   static Future<void> _scheduleCardReminders(
-      CreditCard card, AppSettings settings) async {
+      CreditCard card, int cardIndex, AppSettings settings) async {
     final deactivationDate = card.deactivationDate;
     final now = DateTime.now();
 
-    final reminders = <Map<String, dynamic>>[];
-
-    if (settings.notify30Days) {
-      reminders.add({'daysBefore': 30, 'idOffset': 1000});
-    }
-    if (settings.notify14Days) {
-      reminders.add({'daysBefore': 14, 'idOffset': 1500});
-    }
-    if (settings.notify7Days) {
-      reminders.add({'daysBefore': 7, 'idOffset': 2000});
-    }
-    if (settings.notify1Day) {
-      reminders.add({'daysBefore': 1, 'idOffset': 3000});
-    }
-
-    final cardHash = card.id.hashCode.abs() % 100000;
-
-    for (var reminder in reminders) {
-      final daysBefore = reminder['daysBefore'] as int;
-      final idOffset = reminder['idOffset'] as int;
-      final notificationId = cardHash + idOffset;
+    for (var i = 0; i < _reminderDays.length; i++) {
+      final daysBefore = _reminderDays[i];
+      if (!_isReminderEnabled(settings, daysBefore)) continue;
+      final notificationId = reminderId(cardIndex, i);
 
       final reminderDate =
           deactivationDate.subtract(Duration(days: daysBefore));
