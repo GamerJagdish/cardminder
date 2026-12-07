@@ -87,6 +87,9 @@ class BackupSettingsSection extends StatelessWidget {
                           ? settings.backupPath
                           : 'Resolving default storage...');
                   final isCustom = settings.backupPath.isNotEmpty;
+                  final isCustomMissing = snapshot.hasData &&
+                      BackupService.isCustomFolderMissing(
+                          settings, snapshot.data!);
 
                   return Material(
                     color: Colors.transparent,
@@ -158,6 +161,17 @@ class BackupSettingsSection extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
+                                  if (isCustomMissing) ...[
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      "Your custom folder isn't available, "
+                                      'so backups are saved here instead.',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppTheme.accentAmber,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

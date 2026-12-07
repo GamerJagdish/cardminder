@@ -35,12 +35,17 @@ class BackupResult {
   final String? errorMessage;
   final File? file;
 
+  /// True when the custom backup folder was unavailable and the backup was
+  /// saved in the default folder instead.
+  final bool usedDefaultFolderInstead;
+
   BackupResult({
     required this.success,
     this.filePath,
     this.fileName,
     this.errorMessage,
     this.file,
+    this.usedDefaultFolderInstead = false,
   });
 }
 
@@ -144,6 +149,15 @@ class BackupService {
     return normalizePath(await getDefaultBackupDirectory());
   }
 
+  /// True when a custom backup folder is set but [effectiveDirectory] (from
+  /// [getEffectiveBackupDirectory]) had to fall back to the default folder.
+  static bool isCustomFolderMissing(
+    AppSettings settings,
+    String effectiveDirectory,
+  ) =>
+      settings.backupPath.isNotEmpty &&
+      effectiveDirectory != normalizePath(settings.backupPath);
+
   /// Returns true if the app can create files in the folder at [path].
   static Future<bool> canWriteToDirectory(String path) async {
     final probe = File('$path/.cardminder_write_test');
@@ -200,6 +214,7 @@ class BackupService {
         filePath: file.path,
         fileName: fileName,
         file: file,
+        usedDefaultFolderInstead: isCustomFolderMissing(settings, targetDirPath),
       );
     } catch (e) {
       return BackupResult(

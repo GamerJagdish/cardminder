@@ -141,4 +141,29 @@ void main() {
       expect(error.message, contains('Could not open'));
     });
   });
+
+  group('BackupService.isCustomFolderMissing', () {
+    test('is false without a custom folder', () {
+      expect(
+        BackupService.isCustomFolderMissing(AppSettings(), '/default'),
+        isFalse,
+      );
+    });
+
+    test('is false when the custom folder is used', () {
+      final settings = AppSettings(backupPath: '/my/backups');
+      expect(
+        BackupService.isCustomFolderMissing(settings, '/my/backups'),
+        isFalse,
+      );
+    });
+
+    test('is true when backups fell back to another folder', () {
+      final settings = AppSettings(backupPath: '/my/backups');
+      expect(
+        BackupService.isCustomFolderMissing(settings, '/default'),
+        isTrue,
+      );
+    });
+  });
 }

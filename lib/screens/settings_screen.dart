@@ -224,10 +224,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     if (context.mounted) {
       if (result.success && result.file != null) {
+        final savedFolder = result.file!.parent.path;
         showAppSuccessSnackBar(
           context,
-          title: 'Backup Created Successfully',
-          message: 'Saved to ${result.fileName}',
+          title: result.usedDefaultFolderInstead
+              ? 'Backup Saved to Default Folder'
+              : 'Backup Created Successfully',
+          message: result.usedDefaultFolderInstead
+              ? "Your backup folder wasn't available, so "
+                  '${result.fileName} was saved in $savedFolder'
+              : 'Saved to ${result.fileName}',
           action: SnackBarAction(
             label: 'Share',
             textColor: AppTheme.accentEmerald,
