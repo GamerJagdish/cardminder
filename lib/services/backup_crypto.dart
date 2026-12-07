@@ -3,7 +3,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:encrypt/encrypt.dart' as enc;
 import 'package:pointycastle/export.dart';
 
 /// Thrown when backup data cannot be decrypted: the password is wrong or the
@@ -59,7 +58,10 @@ class BackupCrypto {
     }
     try {
       if (content.startsWith(currentHeader)) {
-        return _decryptCurrent(content.substring(currentHeader.length), password);
+        return _decryptCurrent(
+          content.substring(currentHeader.length),
+          password,
+        );
       }
       return _decryptLegacy(content.substring(legacyHeader.length), password);
     } catch (_) {
@@ -84,14 +86,18 @@ class BackupCrypto {
   }
 
   static String _decryptLegacy(String body, String password) {
-    final keyBytes =
-        sha256.convert(utf8.encode('$password:CardMinder_Salt_2026!')).bytes;
-    final key = enc.Key(Uint8List.fromList(keyBytes));
-    final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
-    final bytes = encrypter.decryptBytes(
-      enc.Encrypted.fromBase64(body),
-      iv: enc.IV.fromUtf8('CM_IV_16_BYTES!!'),
-    );
+    final key = sha256.convert(utf8.encode('$password:CardMinder_Salt_2026!'));
+    final iv = utf8.encode('CM_IV_16_BYTES!!');
+    final cipher =
+        PaddedBlockCipherImpl(PKCS7Padding(), CBCBlockCipher(AESEngine()))
+          ..init(
+            false,
+            PaddedBlockCipherParameters(
+              ParametersWithIV(KeyParameter(Uint8List.fromList(key.bytes)), iv),
+              null,
+            ),
+          );
+    final bytes = cipher.process(base64Decode(body));
     // The legacy format has no integrity check, so a wrong password can still
     // "decrypt". Strict UTF-8 plus a JSON object check catches that.
     final text = utf8.decode(bytes);
@@ -112,8 +118,12 @@ class BackupCrypto {
     required Uint8List key,
     required Uint8List nonce,
   }) {
-    final params =
-        AEADParameters(KeyParameter(key), _tagBits, nonce, Uint8List(0));
+    final params = AEADParameters(
+      KeyParameter(key),
+      _tagBits,
+      nonce,
+      Uint8List(0),
+    );
     return GCMBlockCipher(AESEngine())..init(forEncryption, params);
   }
 
