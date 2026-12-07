@@ -106,21 +106,23 @@ class CreditCard {
     this.deactivationPeriodDays = 365,
   });
 
-  /// Deactivation date is [deactivationPeriodDays] after the last transaction date
-  DateTime get deactivationDate =>
-      lastTransactionDate.add(Duration(days: deactivationPeriodDays));
+  /// The calendar day [deactivationPeriodDays] after the last transaction day.
+  ///
+  /// It is a UTC midnight so that DST changes can't move it by a day; only
+  /// its year, month and day are meaningful.
+  DateTime get deactivationDate {
+    final tx = lastTransactionDate;
+    return DateTime.utc(tx.year, tx.month, tx.day + deactivationPeriodDays);
+  }
 
-  /// Calculates number of days remaining until deactivation deadline
-  int get daysRemaining {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final txDate = DateTime(
-      lastTransactionDate.year,
-      lastTransactionDate.month,
-      lastTransactionDate.day,
-    );
-    final deadline = txDate.add(Duration(days: deactivationPeriodDays));
-    return deadline.difference(today).inDays;
+  /// Days left until the deactivation deadline. Negative once it has passed.
+  int get daysRemaining => daysRemainingOn(DateTime.now());
+
+  /// Days left until the deactivation deadline, counted from the calendar day
+  /// of [now].
+  int daysRemainingOn(DateTime now) {
+    final today = DateTime.utc(now.year, now.month, now.day);
+    return deactivationDate.difference(today).inDays;
   }
 
   /// Percentage elapsed of the deactivation period (0.0 = just used, 1.0 = period passed)

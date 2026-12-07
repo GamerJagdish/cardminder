@@ -46,7 +46,36 @@ void main() {
 
       expect(card.daysRemaining, equals(30));
       expect(card.deactivationPeriodDays, equals(90));
-      expect(card.deactivationDate.difference(DateTime(now.year, now.month, now.day)).inDays, equals(30));
+      final deadline = DateTime(now.year, now.month, now.day + 30);
+      expect(card.deactivationDate, equals(DateTime.utc(deadline.year, deadline.month, deadline.day)));
+    });
+
+    test('Counts calendar days across a DST change', () {
+      // Clocks fall back in early November in US time zones.
+      final card = CreditCard(
+        id: '4',
+        cardName: 'DST Card',
+        lastTransactionDate: DateTime(2026, 6, 1, 14, 30),
+        deactivationPeriodDays: 180,
+      );
+
+      expect(card.deactivationDate, equals(DateTime.utc(2026, 11, 28)));
+      expect(card.daysRemainingOn(DateTime(2026, 11, 10, 8)), equals(18));
+      expect(card.daysRemainingOn(DateTime(2026, 11, 27, 23, 59)), equals(1));
+      expect(card.daysRemainingOn(DateTime(2026, 11, 28)), equals(0));
+      expect(card.daysRemainingOn(DateTime(2026, 12, 3)), equals(-5));
+    });
+
+    test('Deadline ignores the time of day of the last transaction', () {
+      final card = CreditCard(
+        id: '5',
+        cardName: 'Late Night Card',
+        lastTransactionDate: DateTime(2026, 11, 20, 23, 30),
+        deactivationPeriodDays: 180,
+      );
+
+      expect(card.deactivationDate, equals(DateTime.utc(2027, 5, 19)));
+      expect(card.daysRemainingOn(DateTime(2027, 5, 18, 9)), equals(1));
     });
 
     test('Successfully restores old card JSON without deactivationPeriodDays and defaults to 365', () {

@@ -114,11 +114,9 @@ class WidgetService {
     }
   }
 
-  /// Deactivation deadline as a calendar date (yyyy-MM-dd). Built with UTC
-  /// date arithmetic so DST transitions can't shift it by a day.
+  /// Deactivation deadline as a calendar date (yyyy-MM-dd).
   static String _deadlineDateString(CreditCard c) {
-    final tx = c.lastTransactionDate;
-    final d = DateTime.utc(tx.year, tx.month, tx.day + c.deactivationPeriodDays);
+    final d = c.deactivationDate;
     final mm = d.month.toString().padLeft(2, '0');
     final dd = d.day.toString().padLeft(2, '0');
     return '${d.year.toString().padLeft(4, '0')}-$mm-$dd';
