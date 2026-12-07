@@ -38,6 +38,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _timeController;
   ui.FragmentProgram? _currentProgram;
+  ui.FragmentShader? _shader;
   bool _isAppResumed = true;
 
   @override
@@ -97,7 +98,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
       if (_timeController.isAnimating) {
         _timeController.stop();
       }
-      _currentProgram = null;
+      _useProgram(null);
     } else {
       if (oldWidget.preset.shaderAsset != widget.preset.shaderAsset ||
           _currentProgram == null) {
@@ -111,7 +112,17 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timeController.dispose();
+    _shader?.dispose();
     super.dispose();
+  }
+
+  /// Switches to [program] and creates the one shader that is reused for
+  /// every frame drawn with it.
+  void _useProgram(ui.FragmentProgram? program) {
+    if (program == _currentProgram) return;
+    _shader?.dispose();
+    _currentProgram = program;
+    _shader = program?.fragmentShader();
   }
 
   Future<void> _loadShader(String assetPath) async {
@@ -120,7 +131,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
     if (ShaderBackgroundView._programCache.containsKey(assetPath)) {
       if (mounted) {
         setState(() {
-          _currentProgram = ShaderBackgroundView._programCache[assetPath];
+          _useProgram(ShaderBackgroundView._programCache[assetPath]);
         });
       }
       return;
@@ -131,7 +142,7 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
       ShaderBackgroundView._programCache[assetPath] = program;
       if (mounted) {
         setState(() {
-          _currentProgram = program;
+          _useProgram(program);
         });
       }
     } catch (e) {
@@ -148,14 +159,15 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
 
     Widget content;
 
-    if (_currentProgram != null) {
+    final shader = _shader;
+    if (shader != null) {
       content = RepaintBoundary(
         child: AnimatedBuilder(
           animation: _timeController,
           builder: (context, _) {
             return CustomPaint(
               painter: _ShaderPainter(
-                program: _currentProgram!,
+                shader: shader,
                 time: _timeController.value * _shaderTimeLoop.inSeconds,
                 preset: widget.preset,
               ),
@@ -200,12 +212,12 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
 }
 
 class _ShaderPainter extends CustomPainter {
-  final ui.FragmentProgram program;
+  final ui.FragmentShader shader;
   final double time;
   final AppThemePreset preset;
 
   _ShaderPainter({
-    required this.program,
+    required this.shader,
     required this.time,
     required this.preset,
   });
@@ -213,8 +225,6 @@ class _ShaderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-
-    final shader = program.fragmentShader();
 
     // uniform vec2 uResolution; (index 0, 1)
     shader.setFloat(0, size.width);
@@ -243,6 +253,6 @@ class _ShaderPainter extends CustomPainter {
   bool shouldRepaint(covariant _ShaderPainter oldDelegate) {
     return oldDelegate.time != time ||
         oldDelegate.preset.id != preset.id ||
-        oldDelegate.program != program;
+        oldDelegate.shader != shader;
   }
 }
