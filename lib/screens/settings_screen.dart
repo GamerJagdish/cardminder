@@ -219,6 +219,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     if (context.mounted) {
+      if (result.usedDefaultFolderInstead) {
+        // Rebuild so the backup section shows the missing folder note.
+        setState(() {});
+      }
       if (result.success) {
         showAppSuccessSnackBar(
           context,
