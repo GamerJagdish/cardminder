@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:pointycastle/export.dart';
 
-/// Thrown when backup data cannot be decrypted: the PIN is wrong or the
+/// Thrown when backup data cannot be decrypted: the password is wrong or the
 /// encrypted data is damaged. The two cases cannot be told apart.
 class BackupDecryptionException implements Exception {
   const BackupDecryptionException();
@@ -15,10 +15,10 @@ class BackupDecryptionException implements Exception {
 /// Encrypts and decrypts the contents of CardMinder backup files.
 ///
 /// Current format (`CMBK_V3:`): base64 of salt + nonce + AES-256-GCM output.
-/// The key is derived from the PIN with PBKDF2-HMAC-SHA256.
+/// The key is derived from the password with PBKDF2-HMAC-SHA256.
 ///
 /// Legacy format (`CMBK_V2:`): AES-256-CBC with a fixed IV and a key of
-/// SHA-256 over the PIN and a constant salt. It is only read, never written.
+/// SHA-256 over the password and a constant salt. It is only read, never written.
 class BackupCrypto {
   static const String currentHeader = 'CMBK_V3:';
   static const String legacyHeader = 'CMBK_V2:';
@@ -35,13 +35,13 @@ class BackupCrypto {
         content.startsWith(legacyHeader);
   }
 
-  /// Encrypts [plainText] with [pin] and returns the backup file content.
-  static String encrypt(String plainText, String pin) {
+  /// Encrypts [plainText] with [password] and returns the backup file content.
+  static String encrypt(String plainText, String password) {
     final salt = _randomBytes(_saltLength);
     final nonce = _randomBytes(_nonceLength);
     final cipher = _gcmCipher(
       forEncryption: true,
-      key: _deriveKey(pin, salt),
+      key: _deriveKey(password, salt),
       nonce: nonce,
     );
     final cipherText = cipher.process(utf8.encode(plainText));
@@ -49,25 +49,25 @@ class BackupCrypto {
     return '$currentHeader${base64Encode(body)}';
   }
 
-  /// Decrypts backup file [content] with [pin] and returns the plain text.
+  /// Decrypts backup file [content] with [password] and returns the plain text.
   ///
   /// Throws a [FormatException] if [content] has no known header, and a
-  /// [BackupDecryptionException] if the PIN is wrong or the data is damaged.
-  static String decrypt(String content, String pin) {
+  /// [BackupDecryptionException] if the password is wrong or the data is damaged.
+  static String decrypt(String content, String password) {
     if (!hasBackupHeader(content)) {
       throw const FormatException('Not a CardMinder backup.');
     }
     try {
       if (content.startsWith(currentHeader)) {
-        return _decryptCurrent(content.substring(currentHeader.length), pin);
+        return _decryptCurrent(content.substring(currentHeader.length), password);
       }
-      return _decryptLegacy(content.substring(legacyHeader.length), pin);
+      return _decryptLegacy(content.substring(legacyHeader.length), password);
     } catch (_) {
       throw const BackupDecryptionException();
     }
   }
 
-  static String _decryptCurrent(String body, String pin) {
+  static String _decryptCurrent(String body, String password) {
     final bytes = base64Decode(body);
     if (bytes.length < _saltLength + _nonceLength) {
       throw const FormatException('Backup data is too short.');
@@ -77,22 +77,22 @@ class BackupCrypto {
     final cipherText = bytes.sublist(_saltLength + _nonceLength);
     final cipher = _gcmCipher(
       forEncryption: false,
-      key: _deriveKey(pin, salt),
+      key: _deriveKey(password, salt),
       nonce: nonce,
     );
     return utf8.decode(cipher.process(cipherText));
   }
 
-  static String _decryptLegacy(String body, String pin) {
+  static String _decryptLegacy(String body, String password) {
     final keyBytes =
-        sha256.convert(utf8.encode('$pin:CardMinder_Salt_2026!')).bytes;
+        sha256.convert(utf8.encode('$password:CardMinder_Salt_2026!')).bytes;
     final key = enc.Key(Uint8List.fromList(keyBytes));
     final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
     final bytes = encrypter.decryptBytes(
       enc.Encrypted.fromBase64(body),
       iv: enc.IV.fromUtf8('CM_IV_16_BYTES!!'),
     );
-    // The legacy format has no integrity check, so a wrong PIN can still
+    // The legacy format has no integrity check, so a wrong password can still
     // "decrypt". Strict UTF-8 plus a JSON object check catches that.
     final text = utf8.decode(bytes);
     if (!text.trimLeft().startsWith('{')) {
@@ -101,10 +101,10 @@ class BackupCrypto {
     return text;
   }
 
-  static Uint8List _deriveKey(String pin, Uint8List salt) {
+  static Uint8List _deriveKey(String password, Uint8List salt) {
     final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
       ..init(Pbkdf2Parameters(salt, pbkdf2Iterations, _keyLength));
-    return derivator.process(utf8.encode(pin));
+    return derivator.process(utf8.encode(password));
   }
 
   static GCMBlockCipher _gcmCipher({

@@ -114,7 +114,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('SetBackupPinDialog does not overflow in landscape',
+      testWidgets('SetBackupPasswordDialog does not overflow in landscape',
           (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
@@ -129,7 +129,7 @@ void main() {
                 body: ElevatedButton(
                   onPressed: () => showDialog(
                     context: context,
-                    builder: (_) => const SetBackupPinDialog(),
+                    builder: (_) => const SetBackupPasswordDialog(),
                   ),
                   child: const Text('Open'),
                 ),

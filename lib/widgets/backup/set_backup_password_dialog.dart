@@ -4,27 +4,27 @@ import '../../theme/app_theme.dart';
 import '../common/responsive_dialog.dart';
 
 /// Dialog to set a 4-digit PIN for creating a backup.
-class SetBackupPinDialog extends StatefulWidget {
-  const SetBackupPinDialog({super.key});
+class SetBackupPasswordDialog extends StatefulWidget {
+  const SetBackupPasswordDialog({super.key});
 
   @override
-  State<SetBackupPinDialog> createState() => _SetBackupPinDialogState();
+  State<SetBackupPasswordDialog> createState() => _SetBackupPasswordDialogState();
 }
 
-class _SetBackupPinDialogState extends State<SetBackupPinDialog> {
-  final _pinController = TextEditingController();
+class _SetBackupPasswordDialogState extends State<SetBackupPasswordDialog> {
+  final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _obscurePin = true;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _pinController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
-      Navigator.of(context).pop(_pinController.text.trim());
+      Navigator.of(context).pop(_passwordController.text.trim());
     }
   }
 
@@ -109,9 +109,9 @@ class _SetBackupPinDialogState extends State<SetBackupPinDialog> {
               ),
               const SizedBox(height: 20),
               TextFormField(
-                controller: _pinController,
+                controller: _passwordController,
                 autofocus: true,
-                obscureText: _obscurePin,
+                obscureText: _obscurePassword,
                 maxLength: 4,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -176,14 +176,14 @@ class _SetBackupPinDialogState extends State<SetBackupPinDialog> {
                   ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePin
+                      _obscurePassword
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
                       size: 20,
                       color: isDark ? AppTheme.textMuted : AppTheme.slate600,
                     ),
                     onPressed: () =>
-                        setState(() => _obscurePin = !_obscurePin),
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 validator: (val) {

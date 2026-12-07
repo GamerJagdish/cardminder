@@ -14,8 +14,8 @@ import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 import '../widgets/backup/restore_confirm_dialog.dart';
-import '../widgets/backup/set_backup_pin_dialog.dart';
-import '../widgets/backup/unlock_backup_pin_dialog.dart';
+import '../widgets/backup/set_backup_password_dialog.dart';
+import '../widgets/backup/unlock_backup_password_dialog.dart';
 import '../widgets/special_effect.dart';
 import 'settings/sections/about_settings_section.dart';
 import 'settings/sections/appearance_section.dart';
@@ -40,7 +40,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
     if (!context.mounted) return false;
 
-    // 1. Verify file validity BEFORE showing PIN dialog
+    // 1. Verify file validity BEFORE showing the password dialog
     final isValid = await BackupService.isValidBackupFile(file);
     if (!context.mounted) return false;
     if (!isValid) {
@@ -52,11 +52,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
       return false;
     }
 
-    // 2. Show PIN unlock dialog with inline verification & retry
+    // 2. Show the password unlock dialog with inline verification & retry
     final backupData = await showDialog<BackupData>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => UnlockBackupPinDialog(file: file),
+      builder: (dialogCtx) => UnlockBackupPasswordDialog(file: file),
     );
 
     if (backupData == null) return false;
@@ -194,32 +194,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _showCreateBackupPinDialog(
+  Future<void> _showCreateBackupPasswordDialog(
     BuildContext context,
     List<CreditCard> cards,
     AppSettings settings,
   ) async {
-    final pin = await showDialog<String>(
+    final password = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => const SetBackupPinDialog(),
+      builder: (dialogCtx) => const SetBackupPasswordDialog(),
     );
 
-    if (pin == null || pin.isEmpty) return;
+    if (password == null || password.isEmpty) return;
 
     // Encryption takes a moment, so let the user know it has started.
     if (context.mounted) {
       showAppInfoSnackBar(
         context,
         title: 'Creating Backup...',
-        message: 'Encrypting your cards with your PIN.',
+        message: 'Encrypting your cards with your password.',
       );
     }
 
     final result = await BackupService.createLocalBackup(
       cards: cards,
       settings: settings,
-      userPin: pin,
+      password: password,
     );
 
     if (context.mounted) {
@@ -393,7 +393,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     settings,
                     cards,
                   ),
-                  onCreateBackup: () => _showCreateBackupPinDialog(
+                  onCreateBackup: () => _showCreateBackupPasswordDialog(
                     context,
                     cards,
                     settings,

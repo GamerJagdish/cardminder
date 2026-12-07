@@ -10,7 +10,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Backup Dialogs Landscape & Constrained Viewport Tests', () {
-    testWidgets('SetBackupPinDialog renders without overflow and is scrollable',
+    testWidgets('SetBackupPasswordDialog renders without overflow and is scrollable',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 320);
       tester.view.devicePixelRatio = 1.0;
@@ -21,7 +21,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.lightTheme,
           home: const Scaffold(
-            body: SetBackupPinDialog(),
+            body: SetBackupPasswordDialog(),
           ),
         ),
       );
@@ -32,7 +32,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('UnlockBackupPinDialog renders without overflow and is scrollable',
+    testWidgets('UnlockBackupPasswordDialog renders without overflow and is scrollable',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 320);
       tester.view.devicePixelRatio = 1.0;
@@ -43,7 +43,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.lightTheme,
           home: Scaffold(
-            body: UnlockBackupPinDialog(
+            body: UnlockBackupPasswordDialog(
               file: File('dummy_backup.cardminder'),
             ),
           ),

@@ -44,7 +44,7 @@ void main() {
 
   Future<BackupException> restoreError(File file, String pin) async {
     try {
-      await BackupService.decryptBackupFile(file: file, userPin: pin);
+      await BackupService.decryptBackupFile(file: file, password: pin);
     } on BackupException catch (e) {
       return e;
     }
@@ -79,26 +79,26 @@ void main() {
   });
 
   group('BackupService.decryptBackupFile', () {
-    test('restores cards and settings with the right PIN', () async {
+    test('restores cards and settings with the right password', () async {
       final file = await writeBackup(validPayload, '1234');
 
       final data =
-          await BackupService.decryptBackupFile(file: file, userPin: '1234');
+          await BackupService.decryptBackupFile(file: file, password: '1234');
 
       expect(data.cards.single.cardName, 'Travel Card');
       expect(data.settings.userName, 'Sam');
       expect(data.exportDate, DateTime(2026, 2, 1, 10));
     });
 
-    test('reports a wrong PIN as a wrong PIN', () async {
+    test('reports a wrong password as a wrong password', () async {
       final file = await writeBackup(validPayload, '1234');
 
       final error = await restoreError(file, '9999');
 
-      expect(error.isWrongPin, isTrue);
+      expect(error.isWrongPassword, isTrue);
     });
 
-    test('reports invalid card data without blaming the PIN', () async {
+    test('reports invalid card data without blaming the password', () async {
       final payload = {
         ...validPayload,
         'cards': [
@@ -109,7 +109,7 @@ void main() {
 
       final error = await restoreError(file, '1234');
 
-      expect(error.isWrongPin, isFalse);
+      expect(error.isWrongPassword, isFalse);
       expect(error.message, contains('invalid'));
     });
 
@@ -118,7 +118,7 @@ void main() {
 
       final error = await restoreError(file, '1234');
 
-      expect(error.isWrongPin, isFalse);
+      expect(error.isWrongPassword, isFalse);
       expect(error.message, contains('not a CardMinder backup'));
     });
 
@@ -128,7 +128,7 @@ void main() {
 
       final error = await restoreError(file, '1234');
 
-      expect(error.isWrongPin, isFalse);
+      expect(error.isWrongPassword, isFalse);
       expect(error.message, contains('not a CardMinder backup'));
     });
 
@@ -137,7 +137,7 @@ void main() {
 
       final error = await restoreError(file, '1234');
 
-      expect(error.isWrongPin, isFalse);
+      expect(error.isWrongPassword, isFalse);
       expect(error.message, contains('Could not open'));
     });
   });

@@ -10,21 +10,21 @@ void main() {
   const legacyBackup = 'CMBK_V2:RgEiFSD6wZFJTXbgMJEt0vF3+W0+SCCS9kFmC2XK5+4=';
 
   group('BackupCrypto', () {
-    test('new backups round-trip with the right PIN', () {
+    test('new backups round-trip with the right password', () {
       final content = BackupCrypto.encrypt(plainText, '1234');
 
       expect(content, startsWith(BackupCrypto.currentHeader));
       expect(BackupCrypto.decrypt(content, '1234'), plainText);
     });
 
-    test('same data and PIN give different output each time', () {
+    test('same data and password give different output each time', () {
       final first = BackupCrypto.encrypt(plainText, '1234');
       final second = BackupCrypto.encrypt(plainText, '1234');
 
       expect(first, isNot(second));
     });
 
-    test('wrong PIN fails', () {
+    test('wrong password fails', () {
       final content = BackupCrypto.encrypt(plainText, '1234');
 
       expect(

@@ -236,7 +236,7 @@ class BackupSettingsSection extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Backups are encrypted with your private PIN.',
+                'Backups are encrypted with your password.',
                 style: TextStyle(
                   fontSize: 12,
                   color: AppTheme.textMuted,

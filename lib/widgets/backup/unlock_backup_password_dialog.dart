@@ -6,32 +6,32 @@ import '../../theme/app_theme.dart';
 import '../common/responsive_dialog.dart';
 
 /// Dialog to enter PIN, decrypt backup file inline, and allow retry immediately inside the dialog if incorrect.
-class UnlockBackupPinDialog extends StatefulWidget {
+class UnlockBackupPasswordDialog extends StatefulWidget {
   final File file;
 
-  const UnlockBackupPinDialog({super.key, required this.file});
+  const UnlockBackupPasswordDialog({super.key, required this.file});
 
   @override
-  State<UnlockBackupPinDialog> createState() => _UnlockBackupPinDialogState();
+  State<UnlockBackupPasswordDialog> createState() => _UnlockBackupPasswordDialogState();
 }
 
-class _UnlockBackupPinDialogState extends State<UnlockBackupPinDialog> {
-  final _pinController = TextEditingController();
+class _UnlockBackupPasswordDialogState extends State<UnlockBackupPasswordDialog> {
+  final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _obscurePin = true;
+  bool _obscurePassword = true;
   bool _isVerifying = false;
   String? _errorMessage;
 
   @override
   void dispose() {
-    _pinController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _verifyAndUnlock() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final pin = _pinController.text.trim();
+    final pin = _passwordController.text.trim();
     if (pin.length != 4) {
       setState(() {
         _errorMessage = 'Please enter a 4-digit PIN.';
@@ -47,25 +47,25 @@ class _UnlockBackupPinDialogState extends State<UnlockBackupPinDialog> {
     try {
       final backupData = await BackupService.decryptBackupFile(
         file: widget.file,
-        userPin: pin,
+        password: pin,
       );
 
       if (mounted) {
         Navigator.of(context).pop(backupData);
       }
     } on BackupException catch (e) {
-      _showError(e.message, clearPin: e.isWrongPin);
+      _showError(e.message, clearPassword: e.isWrongPassword);
     } catch (e) {
       _showError('Could not restore this backup: $e');
     }
   }
 
-  void _showError(String message, {bool clearPin = false}) {
+  void _showError(String message, {bool clearPassword = false}) {
     if (!mounted) return;
     setState(() {
       _isVerifying = false;
       _errorMessage = message;
-      if (clearPin) _pinController.clear();
+      if (clearPassword) _passwordController.clear();
     });
   }
 
@@ -188,9 +188,9 @@ class _UnlockBackupPinDialogState extends State<UnlockBackupPinDialog> {
               ],
 
               TextFormField(
-                controller: _pinController,
+                controller: _passwordController,
                 autofocus: true,
-                obscureText: _obscurePin,
+                obscureText: _obscurePassword,
                 maxLength: 4,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -260,14 +260,14 @@ class _UnlockBackupPinDialogState extends State<UnlockBackupPinDialog> {
                   ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePin
+                      _obscurePassword
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
                       size: 20,
                       color: isDark ? AppTheme.textMuted : AppTheme.slate600,
                     ),
                     onPressed: () =>
-                        setState(() => _obscurePin = !_obscurePin),
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 validator: (val) {

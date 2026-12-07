@@ -53,10 +53,10 @@ class BackupResult {
 class BackupException implements Exception {
   final String message;
 
-  /// True when the PIN may be wrong, so the user should try another one.
-  final bool isWrongPin;
+  /// True when the password may be wrong, so the user should try another one.
+  final bool isWrongPassword;
 
-  const BackupException(this.message, {this.isWrongPin = false});
+  const BackupException(this.message, {this.isWrongPassword = false});
 
   @override
   String toString() => message;
@@ -174,7 +174,7 @@ class BackupService {
   static Future<BackupResult> createLocalBackup({
     required List<CreditCard> cards,
     required AppSettings settings,
-    required String userPin,
+    required String password,
   }) async {
     try {
       final targetDirPath = await getEffectiveBackupDirectory(settings);
@@ -201,7 +201,7 @@ class BackupService {
       final jsonStr = jsonEncode(payload);
       // Key derivation is slow on purpose, so keep it off the UI thread.
       final backupContent =
-          await Isolate.run(() => BackupCrypto.encrypt(jsonStr, userPin));
+          await Isolate.run(() => BackupCrypto.encrypt(jsonStr, password));
 
       final timeStampStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
       final fileName = 'CardMinder_Backup_$timeStampStr.cmbk';
@@ -273,7 +273,7 @@ class BackupService {
     }
   }
 
-  /// Checks if a file is a valid CardMinder backup file without requiring the PIN
+  /// Checks if a file is a valid CardMinder backup file without requiring the password
   static Future<bool> isValidBackupFile(File file) async {
     try {
       if (!await file.exists()) return false;
@@ -286,25 +286,25 @@ class BackupService {
     }
   }
 
-  /// Decrypts and parses a backup file with the user's PIN.
+  /// Decrypts and parses a backup file with the user's password.
   ///
   /// Throws a [BackupException] with a message for the user if it fails.
   static Future<BackupData> decryptBackupFile({
     required File file,
-    required String userPin,
+    required String password,
   }) async {
     final rawContent = await _readBackupFile(file);
     final String decryptedJsonStr;
     try {
       // Key derivation is slow on purpose, so keep it off the UI thread.
       decryptedJsonStr =
-          await Isolate.run(() => BackupCrypto.decrypt(rawContent, userPin));
+          await Isolate.run(() => BackupCrypto.decrypt(rawContent, password));
     } on FormatException {
       throw const BackupException(_notABackupMessage);
     } on BackupDecryptionException {
       throw const BackupException(
-        'Incorrect PIN, or the backup file is damaged. Please try again.',
-        isWrongPin: true,
+        'Incorrect password, or the backup file is damaged. Please try again.',
+        isWrongPassword: true,
       );
     }
     return _parseBackupJson(decryptedJsonStr);
