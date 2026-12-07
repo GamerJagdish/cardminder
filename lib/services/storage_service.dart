@@ -47,17 +47,23 @@ class StorageService {
     }
   }
 
-  Future<void> saveAllCards(List<CreditCard> cards) async {
-    await _box.clear();
-    for (var card in cards) {
-      final jsonString = jsonEncode(card.toJson());
-      await _box.put(card.id, jsonString);
-    }
-    await saveCardOrder(cards);
-  }
-
   Future<void> saveCardOrder(List<CreditCard> cards) async {
     await _saveCardIds(cards.map((card) => card.id).toList());
+  }
+
+  /// Replaces every stored card with [cards].
+  ///
+  /// The new cards are written in one step before the old ones are removed,
+  /// so a failed write never leaves the user without cards.
+  Future<void> replaceAllCards(List<CreditCard> cards) async {
+    final entries = {
+      for (final card in cards) card.id: jsonEncode(card.toJson()),
+    };
+    final staleKeys =
+        _box.keys.where((key) => !entries.containsKey(key)).toList();
+    await _box.putAll(entries);
+    await _box.deleteAll(staleKeys);
+    await saveCardOrder(cards);
   }
 
   Future<void> deleteCard(String id) async {

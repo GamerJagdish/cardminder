@@ -70,28 +70,37 @@ class SettingsScreen extends ConsumerStatefulWidget {
       builder: (dialogCtx) => RestoreConfirmDialog(backupData: backupData),
     );
 
-    if (confirm == true) {
-      final storage = ref.read(storageServiceProvider);
-      await storage.saveAllCards(backupData.cards);
+    if (confirm != true) return false;
 
-      ref.read(cardNotifierProvider.notifier).reloadCards();
-      final currentSettings = ref.read(settingsNotifierProvider);
-      ref.read(settingsNotifierProvider.notifier).updateSettings(
-            backupData.settingsToRestore(currentSettings),
-            backupData.cards,
-          );
-
+    try {
+      await ref.read(storageServiceProvider).replaceAllCards(backupData.cards);
+    } catch (_) {
       if (context.mounted) {
-        showAppSuccessSnackBar(
+        showAppErrorSnackBar(
           context,
-          title: 'Backup Restored Successfully',
+          title: 'Restore Failed',
           message:
-              'Restored ${backupData.cards.length} card(s) and preferences.',
+              'Could not save the restored cards. Your existing cards were kept.',
         );
       }
-      return true;
+      return false;
     }
-    return false;
+
+    ref.read(cardNotifierProvider.notifier).reloadCards();
+    final currentSettings = ref.read(settingsNotifierProvider);
+    ref.read(settingsNotifierProvider.notifier).updateSettings(
+          backupData.settingsToRestore(currentSettings),
+          backupData.cards,
+        );
+
+    if (context.mounted) {
+      showAppSuccessSnackBar(
+        context,
+        title: 'Backup Restored Successfully',
+        message: 'Restored ${backupData.cards.length} card(s) and preferences.',
+      );
+    }
+    return true;
   }
 
   @override

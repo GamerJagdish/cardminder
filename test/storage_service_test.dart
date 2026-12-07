@@ -55,4 +55,18 @@ void main() {
     await storage.saveSortMode('custom');
     expect(storage.loadSortMode(), 'custom');
   });
+
+  test('replaceAllCards keeps only the new cards, in the new order', () async {
+    await storage.saveCard(_card('a'));
+    await storage.saveCard(_card('b'));
+
+    await storage.replaceAllCards([
+      _card('c'),
+      _card('b').copyWith(cardName: 'New B'),
+    ]);
+
+    final cards = storage.loadCards();
+    expect(_ids(cards), ['c', 'b']);
+    expect(cards.last.cardName, 'New B');
+  });
 }
