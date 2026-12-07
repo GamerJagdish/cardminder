@@ -86,8 +86,12 @@ class _UpdateScreenState extends State<UpdateScreen> {
     final changelog = ChangelogParser.parse(widget.release.releaseNotes);
     final isDownloading = _downloadManager.isDownloading;
     final isReadyToInstall = _cachedApkPath != null && !isDownloading;
-    final errorMessage =
-        isDownloading ? null : _downloadManager.errorMessage;
+    // Only show an error from a download of this same release.
+    final isThisRelease =
+        _downloadManager.currentRelease?.version == widget.release.version;
+    final errorMessage = isDownloading || !isThisRelease
+        ? null
+        : _downloadManager.errorMessage;
 
     final mediaQuery = MediaQuery.of(context);
     final screenWidth = mediaQuery.size.width;

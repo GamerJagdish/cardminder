@@ -112,7 +112,7 @@ class UpdateDownloadManager extends ChangeNotifier {
       }
 
       if (!await UpdateService.isValidApk(partialFile, release)) {
-        throw Exception('Downloaded file does not match the release');
+        throw const _ApkMismatchException();
       }
 
       final finalFile = File(finalFilePath);
@@ -142,7 +142,9 @@ class UpdateDownloadManager extends ChangeNotifier {
 
       isDownloading = false;
       statusText = '';
-      errorMessage = 'Download failed. Check your connection and try again.';
+      errorMessage = e is _ApkMismatchException
+          ? 'The download was damaged or incomplete. Please try again.'
+          : 'Download failed. Check your connection and try again.';
       notifyListeners();
       await NotificationService.cancelDownloadProgressNotification();
     } finally {
@@ -167,4 +169,9 @@ class UpdateDownloadManager extends ChangeNotifier {
       if (await file.exists()) await file.delete();
     } catch (_) {}
   }
+}
+
+/// The downloaded file's size or checksum didn't match the release.
+class _ApkMismatchException implements Exception {
+  const _ApkMismatchException();
 }

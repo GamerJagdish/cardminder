@@ -85,10 +85,12 @@ void main() {
       UpdateDownloadManager.instance.statusText = '';
       UpdateDownloadManager.instance.downloadedApkPath = null;
       UpdateDownloadManager.instance.errorMessage = null;
+      UpdateDownloadManager.instance.currentRelease = null;
     });
 
     testWidgets('shows the download error message after a failed download',
         (WidgetTester tester) async {
+      UpdateDownloadManager.instance.currentRelease = release;
       UpdateDownloadManager.instance.errorMessage = 'Download failed.';
 
       await tester.pumpWidget(
@@ -107,6 +109,34 @@ void main() {
 
       expect(find.text('Download failed.'), findsOneWidget);
       expect(find.text('Download'), findsOneWidget);
+    });
+
+    testWidgets('hides a download error from a different release',
+        (WidgetTester tester) async {
+      UpdateDownloadManager.instance.currentRelease = AppReleaseInfo(
+        version: '1.2.4',
+        apkUrl: 'https://example.com/old.apk',
+        releaseNotes: '',
+        apkFileName: 'CardMinder-1.2.4-x86_64.apk',
+        apkSizeBytes: 1,
+      );
+      UpdateDownloadManager.instance.errorMessage = 'Download failed.';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: UpdateScreen(
+              release: release,
+              updater: GithubReleaseApkUpdater(),
+              currentVersion: '1.2.3',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download failed.'), findsNothing);
     });
 
     testWidgets('renders initial UpdateScreen dialog with Download and Close buttons',
