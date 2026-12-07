@@ -58,6 +58,24 @@ android {
             if (releaseSigning?.storeFile?.exists() == true) {
                 signingConfig = releaseSigning
             } else {
+                // Local release builds may use the debug key, but a published
+                // APK signed with it can't update the installed app.
+                val isReleaseTask = gradle.startParameter.taskNames
+                    .any { it.contains("Release", ignoreCase = true) }
+                if (isReleaseTask && System.getenv("CI") != null) {
+                    throw GradleException(
+                        "Release keystore not found. Check the KEYSTORE_BASE64 secret."
+                    )
+                }
+                if (isReleaseTask) {
+                    // Logged as an error because Flutter runs Gradle with -q,
+                    // which hides warnings.
+                    logger.error(
+                        "WARNING: key.properties or the release keystore is missing. " +
+                            "This release build is signed with the DEBUG key and " +
+                            "can't update an installed release."
+                    )
+                }
                 signingConfig = signingConfigs.getByName("debug")
             }
         }
