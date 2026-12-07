@@ -541,9 +541,9 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
 
     // True edge-to-edge bounds: clown touches physical display boundaries
     const minX = 0.0;
-    final maxX = screenSize.width - _clownSize;
+    final maxX = math.max(0.0, screenSize.width - _clownSize);
     const minY = 0.0;
-    final maxY = screenSize.height - _clownSize;
+    final maxY = math.max(0.0, screenSize.height - _clownSize);
 
     _flingTicker = createTicker((elapsed) {
       if (_lastFlingTime == Duration.zero) {
@@ -708,9 +708,9 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
         _screenSize = screenSize;
 
         const minX = 0.0;
-        final maxX = screenSize.width - _clownSize;
+        final maxX = math.max(0.0, screenSize.width - _clownSize);
         const minY = 0.0;
-        final maxY = screenSize.height - _clownSize;
+        final maxY = math.max(0.0, screenSize.height - _clownSize);
 
         return Stack(
           clipBehavior: Clip.none,
@@ -752,7 +752,7 @@ class _MovableClownLayerState extends State<_MovableClownLayer>
               // Dynamic speech bubble position: slides horizontally & flips vertically to stay on-screen
               final bubbleLeft =
                   (physics.position.dx + _clownSize / 2 - 95.0)
-                      .clamp(12.0, screenSize.width - 200.0);
+                      .clamp(12.0, math.max(12.0, screenSize.width - 200.0));
               final bubbleLocalX = bubbleLeft - physics.position.dx;
               final bubbleLocalY =
                   physics.position.dy < 62.0 ? 104.0 : -48.0;
