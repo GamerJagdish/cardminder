@@ -3,7 +3,6 @@ class AppSettings {
   final String themeMode; // 'system', 'light', 'dark'
   final int widgetMaxCards; // 3, 5, 10, 100 (All)
   final String widgetFilter; // 'all', 'action_needed', 'warning_and_urgent'
-  final String widgetSortBy; // 'urgency', 'name'
   final bool notificationsEnabled;
   final bool notify30Days;
   final bool notify14Days;
@@ -19,7 +18,6 @@ class AppSettings {
     this.themeMode = 'system',
     this.widgetMaxCards = 100,
     this.widgetFilter = 'all',
-    this.widgetSortBy = 'urgency',
     this.notificationsEnabled = true,
     this.notify30Days = true,
     this.notify14Days = true,
@@ -37,7 +35,6 @@ class AppSettings {
       'themeMode': themeMode,
       'widgetMaxCards': widgetMaxCards,
       'widgetFilter': widgetFilter,
-      'widgetSortBy': widgetSortBy,
       'notificationsEnabled': notificationsEnabled,
       'notify30Days': notify30Days,
       'notify14Days': notify14Days,
@@ -56,7 +53,6 @@ class AppSettings {
       themeMode: (json['themeMode'] as String?) ?? 'system',
       widgetMaxCards: (json['widgetMaxCards'] as int?) ?? 100,
       widgetFilter: (json['widgetFilter'] as String?) ?? 'all',
-      widgetSortBy: (json['widgetSortBy'] as String?) ?? 'urgency',
       notificationsEnabled: (json['notificationsEnabled'] as bool?) ?? true,
       notify30Days: (json['notify30Days'] as bool?) ?? true,
       notify14Days: (json['notify14Days'] as bool?) ?? true,
@@ -77,7 +73,6 @@ class AppSettings {
     String? themeMode,
     int? widgetMaxCards,
     String? widgetFilter,
-    String? widgetSortBy,
     bool? notificationsEnabled,
     bool? notify30Days,
     bool? notify14Days,
@@ -93,7 +88,6 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       widgetMaxCards: widgetMaxCards ?? this.widgetMaxCards,
       widgetFilter: widgetFilter ?? this.widgetFilter,
-      widgetSortBy: widgetSortBy ?? this.widgetSortBy,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       notify30Days: notify30Days ?? this.notify30Days,
       notify14Days: notify14Days ?? this.notify14Days,

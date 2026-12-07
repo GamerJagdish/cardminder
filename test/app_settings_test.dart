@@ -8,7 +8,6 @@ void main() {
 
       expect(settings.widgetMaxCards, equals(100));
       expect(settings.widgetFilter, equals('all'));
-      expect(settings.widgetSortBy, equals('urgency'));
       expect(settings.notificationsEnabled, isTrue);
       expect(settings.notify30Days, isTrue);
       expect(settings.notify14Days, isTrue);
@@ -22,7 +21,6 @@ void main() {
       final settings = AppSettings(
         widgetMaxCards: 3,
         widgetFilter: 'action_needed',
-        widgetSortBy: 'name',
         notificationsEnabled: false,
         backupPath: '/storage/emulated/0/Download/Backups',
         themePreset: 'aurora_emerald',
@@ -38,13 +36,22 @@ void main() {
 
       expect(restored.widgetMaxCards, equals(3));
       expect(restored.widgetFilter, equals('action_needed'));
-      expect(restored.widgetSortBy, equals('name'));
       expect(restored.notificationsEnabled, isFalse);
       expect(restored.backupPath, equals('/storage/emulated/0/Download/Backups'));
       expect(restored.themePreset, equals('aurora_emerald'));
       expect(restored.animateBackground, isFalse);
       expect(restored.selectedVariants['crimson_ruby'], equals('aurora_emerald'));
       expect(restored.selectedVariants['silly_strings'], equals('silly_strings_cyan'));
+    });
+
+    test('AppSettings still loads old JSON that has widgetSortBy', () {
+      final restored = AppSettings.fromJson({
+        'widgetFilter': 'action_needed',
+        'widgetSortBy': 'name',
+      });
+
+      expect(restored.widgetFilter, equals('action_needed'));
+      expect(restored.toJson().containsKey('widgetSortBy'), isFalse);
     });
   });
 }
