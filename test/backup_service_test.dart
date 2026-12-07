@@ -51,6 +51,20 @@ void main() {
     fail('Expected a BackupException');
   }
 
+  test('restored settings keep this device\'s backup folder', () {
+    final backupData = BackupData(
+      cards: [],
+      settings: AppSettings(userName: 'Sam', backupPath: '/old/phone/folder'),
+      exportDate: DateTime(2026, 2, 1),
+    );
+    final current = AppSettings(backupPath: '/this/phone/folder');
+
+    final restored = backupData.settingsToRestore(current);
+
+    expect(restored.userName, 'Sam');
+    expect(restored.backupPath, '/this/phone/folder');
+  });
+
   group('BackupService.canWriteToDirectory', () {
     test('is true for a writable folder and leaves no file behind', () async {
       expect(await BackupService.canWriteToDirectory(tempDir.path), isTrue);

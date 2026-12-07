@@ -20,6 +20,12 @@ class BackupData {
     required this.settings,
     required this.exportDate,
   });
+
+  /// The backed-up settings to apply on this device. The backup folder is
+  /// device-specific, so the [current] one is kept.
+  AppSettings settingsToRestore(AppSettings current) {
+    return settings.copyWith(backupPath: current.backupPath);
+  }
 }
 
 class BackupResult {

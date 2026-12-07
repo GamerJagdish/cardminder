@@ -75,8 +75,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
       await storage.saveAllCards(backupData.cards);
 
       ref.read(cardNotifierProvider.notifier).reloadCards();
+      final currentSettings = ref.read(settingsNotifierProvider);
       ref.read(settingsNotifierProvider.notifier).updateSettings(
-            backupData.settings,
+            backupData.settingsToRestore(currentSettings),
             backupData.cards,
           );
 
