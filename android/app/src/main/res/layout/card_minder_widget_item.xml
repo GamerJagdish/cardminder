@@ -15,12 +15,39 @@
         android:paddingRight="2dp"
         android:paddingBottom="5dp">
 
-        <!-- Mini Credit Card Graphic Swatch (Clean, no artifacts, symmetrically rounded) -->
-        <ImageView
+        <!-- Mini card: a body tinted to the card's color, a shade on top, and the last 4 digits.
+             Built from views instead of a bitmap, so rows stay small enough to store and send. -->
+        <FrameLayout
             android:id="@+id/widget_card_image"
             android:layout_width="44dp"
-            android:layout_height="30dp"
-            android:scaleType="fitCenter" />
+            android:layout_height="30dp">
+
+            <ImageView
+                android:id="@+id/widget_card_body"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_mini_card_base" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_mini_card_shade" />
+
+            <TextView
+                android:id="@+id/widget_card_digits"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.08"
+                android:maxLines="1"
+                android:text="0000"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </FrameLayout>
 
         <!-- Card Name & Network Subtitle (No card digits under title) -->
         <LinearLayout

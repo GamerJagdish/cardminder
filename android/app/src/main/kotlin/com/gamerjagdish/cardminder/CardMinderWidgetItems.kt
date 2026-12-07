@@ -2,13 +2,7 @@ package com.gamerjagdish.cardminder
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.view.View
@@ -43,7 +37,7 @@ object CardMinderWidgetItems {
             val id = card.id
             val name = card.name
             val digits = item.optString("digits", "0000")
-            val colorHex = item.optString("color", "#273B66")
+            val colorHex = item.optString("color", DEFAULT_CARD_COLOR)
             val network = item.optString("network", "Card")
             val days = card.days
             val status = card.status
@@ -51,9 +45,7 @@ object CardMinderWidgetItems {
             // Show only the card network under the card name (no redundant card number)
             views.setTextViewText(R.id.widget_subtitle, network)
 
-            // Render mini credit card bitmap
-            val cardBmp = createMiniCardBitmap(context, digits, colorHex, network)
-            views.setImageViewBitmap(R.id.widget_card_image, cardBmp)
+            bindMiniCard(views, digits, colorHex)
 
             // Days Remaining Text
             views.setTextViewText(R.id.widget_days, "${days.coerceAtLeast(0)}d")
@@ -126,83 +118,25 @@ object CardMinderWidgetItems {
         }
     }
 
-    private fun createMiniCardBitmap(
-        context: Context,
-        digits: String,
-        colorHex: String?,
-        network: String?
-    ): Bitmap {
-        val density = context.resources.displayMetrics.density
-        // Proportional credit card dimensions (44dp x 30dp, aspect ratio ~1.47:1)
-        val width = (44 * density).toInt().coerceAtLeast(88)
-        val height = (30 * density).toInt().coerceAtLeast(60)
-
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-
+    /** Colors the mini card and writes the last 4 digits on it, like the app's card tiles. */
+    private fun bindMiniCard(views: RemoteViews, digits: String, colorHex: String) {
         val cardColor = try {
-            if (!colorHex.isNullOrEmpty()) Color.parseColor(colorHex) else Color.parseColor("#273B66")
-        } catch (e: Exception) {
-            Color.parseColor("#273B66")
+            Color.parseColor(colorHex)
+        } catch (_: IllegalArgumentException) {
+            Color.parseColor(DEFAULT_CARD_COLOR)
         }
+        views.setInt(R.id.widget_card_body, "setColorFilter", cardColor)
 
-        // Compute darker gradient color for card depth
-        val hsv = FloatArray(3)
-        Color.colorToHSV(cardColor, hsv)
-        hsv[2] = (hsv[2] * 0.75f).coerceIn(0f, 1f)
-        val darkerColor = Color.HSVToColor(hsv)
+        // Dark text on light cards, matching the luminance check in the app theme.
+        val luminance = (0.299 * Color.red(cardColor) +
+            0.587 * Color.green(cardColor) +
+            0.114 * Color.blue(cardColor)) / 255.0
+        val textColor = if (luminance > 0.45) Color.parseColor("#0F172A") else Color.WHITE
+        views.setTextColor(R.id.widget_card_digits, textColor)
 
-        val cornerRadius = 8 * density
-        val cardRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-
-        // Strictly clip canvas to rounded rectangle so no drawing ever bleeds into the corners
-        val cardPath = android.graphics.Path().apply {
-            addRoundRect(cardRect, cornerRadius, cornerRadius, android.graphics.Path.Direction.CW)
-        }
-        canvas.clipPath(cardPath)
-
-        // Diagonal gradient for subtle depth
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, width.toFloat(), height.toFloat(),
-                cardColor, darkerColor, Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, cardPaint)
-
-        // Subtle specular highlight rim simulating light reflection on rounded card edge
-        val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            alpha = 35
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * density
-        }
-        val strokeInset = 0.5f * density
-        val strokeRect = RectF(
-            strokeInset, strokeInset,
-            width.toFloat() - strokeInset, height.toFloat() - strokeInset
-        )
-        canvas.drawRoundRect(strokeRect, cornerRadius - strokeInset, cornerRadius - strokeInset, highlightPaint)
-
-        // Dynamic luminance-aware text color matching Flutter AppTheme (luminance > 0.45)
-        val luminance = (0.299 * Color.red(cardColor) + 0.587 * Color.green(cardColor) + 0.114 * Color.blue(cardColor)) / 255.0
-        val cardTextColor = if (luminance > 0.45) Color.parseColor("#0F172A") else Color.WHITE
-
-        // Centered bold digits (last 4) matching app's _CardTileBody thumbnail
-        val safeDigits = if (digits.length >= 4) digits.takeLast(4) else digits.padStart(4, '0')
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = cardTextColor
-            textSize = 11.5f * density
-            isFakeBoldText = true
-            textAlign = Paint.Align.CENTER
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                letterSpacing = 0.08f
-            }
-        }
-        val fontMetrics = textPaint.fontMetrics
-        val textY = (height / 2f) - ((fontMetrics.ascent + fontMetrics.descent) / 2f)
-        canvas.drawText(safeDigits, width / 2f, textY, textPaint)
-
-        return bitmap
+        val lastFour = if (digits.length >= 4) digits.takeLast(4) else digits.padStart(4, '0')
+        views.setTextViewText(R.id.widget_card_digits, lastFour)
     }
+
+    private const val DEFAULT_CARD_COLOR = "#273B66"
 }
