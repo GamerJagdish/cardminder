@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_theme.dart';
@@ -50,6 +51,10 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
         page: 1,
         perPage: _serverPerPage,
       );
+
+      // The app always has published releases, so an empty first page means
+      // the request failed, most likely because there's no internet.
+      if (items.isEmpty) throw const SocketException('No releases returned');
 
       if (mounted) {
         setState(() {
