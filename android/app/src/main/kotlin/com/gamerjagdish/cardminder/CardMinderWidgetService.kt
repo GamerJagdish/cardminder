@@ -14,8 +14,6 @@ import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import org.json.JSONArray
-import org.json.JSONObject
 
 class CardMinderWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
@@ -24,7 +22,7 @@ class CardMinderWidgetService : RemoteViewsService() {
 }
 
 class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
-    private val cardsList = mutableListOf<JSONObject>()
+    private val cardsList = mutableListOf<WidgetCardItem>()
 
     override fun onCreate() {
         loadData()
@@ -35,24 +33,11 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
     }
 
     private fun loadData() {
+        // Days remaining / status / filtering are recomputed from the stored
+        // deadlines on every refresh, so the list never shows stale counters.
+        val items = CardMinderWidgetData.load(context)
         cardsList.clear()
-        val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-
-        val jsonString = prefs.getString("widget_cards_json", null)
-        if (!jsonString.isNullOrEmpty()) {
-            try {
-                val jsonArray = JSONArray(jsonString)
-                val items = mutableListOf<JSONObject>()
-                for (i in 0 until jsonArray.length()) {
-                    items.add(jsonArray.getJSONObject(i))
-                }
-                // Sort by urgency (fewest days remaining first), then tie-break by name
-                items.sortWith(compareBy({ it.optInt("days", 0) }, { it.optString("name", "").lowercase() }))
-                cardsList.addAll(items)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        cardsList.addAll(items)
     }
 
     override fun onDestroy() {
@@ -68,15 +53,16 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
 
         val views = RemoteViews(context.packageName, R.layout.card_minder_widget_item)
         try {
-            val item = cardsList[position]
-            val id = item.optString("id", "")
-            val name = item.optString("name", "Card")
+            val card = cardsList[position]
+            val item = card.json
+            val id = card.id
+            val name = card.name
             val digits = item.optString("digits", "0000")
             val colorHex = item.optString("color", "#273B66")
             val network = item.optString("network", "Card")
             val bank = item.optString("bank", "")
-            val days = item.optInt("days", 0)
-            val status = item.optString("status", "SAFE")
+            val days = card.days
+            val status = card.status
 
             views.setTextViewText(R.id.widget_name, name)
             // Show only the card network under the card name (no redundant card number)
@@ -146,7 +132,10 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
 
     override fun getViewTypeCount(): Int = 1
 
-    override fun getItemId(position: Int): Long = position.toLong()
+    override fun getItemId(position: Int): Long {
+        val card = cardsList.getOrNull(position) ?: return position.toLong()
+        return if (card.id.isNotEmpty()) card.id.hashCode().toLong() else position.toLong()
+    }
 
     override fun hasStableIds(): Boolean = true
 
@@ -155,10 +144,10 @@ class CardMinderRemoteViewsFactory(private val context: Context) : RemoteViewsSe
             status.equals("EXPIRED", ignoreCase = true) || days <= 0 -> {
                 Triple(R.drawable.widget_badge_expired, R.color.widget_status_expired_text, "EXPIRED")
             }
-            status.equals("CRITICAL", ignoreCase = true) || status.equals("URGENT", ignoreCase = true) || days <= 30 -> {
+            status.equals("CRITICAL", ignoreCase = true) || status.equals("URGENT", ignoreCase = true) -> {
                 Triple(R.drawable.widget_badge_critical, R.color.widget_status_critical_text, "URGENT")
             }
-            status.equals("WARNING", ignoreCase = true) || days <= 90 -> {
+            status.equals("WARNING", ignoreCase = true) -> {
                 Triple(R.drawable.widget_badge_warning, R.color.widget_status_warning_text, "WARNING")
             }
             else -> {

@@ -54,8 +54,12 @@ class WidgetService {
         filtered = filtered.sublist(0, config.widgetMaxCards);
       }
 
-      // Serialize card list items for Android RemoteViews with colors, network, and status
-      final List<Map<String, dynamic>> cardItems = filtered.map((c) {
+      // Serialize ALL cards (not just the filtered/limited set) for Android
+      // RemoteViews. The native widget recomputes days remaining, status, the
+      // filter and the max-card limit from each card's deadline every time it
+      // renders (incl. a daily midnight refresh), so it stays correct even if
+      // the app isn't opened for days.
+      final List<Map<String, dynamic>> cardItems = cards.map((c) {
         final colors = AppTheme.getCardColors(c.colorIndex);
         final primaryColor = colors.first;
         final hexColor =
@@ -65,6 +69,9 @@ class WidgetService {
           'id': c.id,
           'name': c.cardName,
           'digits': c.lastFourDigits ?? '0000',
+          'deadline': _deadlineDateString(c),
+          'period': c.deactivationPeriodDays,
+          // Legacy snapshot values (used only as fallback by older widget code)
           'days': c.daysRemaining,
           'status': c.status.label,
           'urgent': c.daysRemaining <= 30,
@@ -77,6 +84,8 @@ class WidgetService {
       final jsonString = jsonEncode(cardItems);
 
       await HomeWidget.saveWidgetData<String>('widget_cards_json', jsonString);
+      await HomeWidget.saveWidgetData<String>('widget_filter', config.widgetFilter);
+      await HomeWidget.saveWidgetData<int>('widget_max_cards', config.widgetMaxCards);
       await HomeWidget.saveWidgetData<int>('total_cards', cards.length);
       await HomeWidget.saveWidgetData<int>('widget_cards_count', filtered.length);
 
@@ -103,5 +112,15 @@ class WidgetService {
     } catch (e) {
       // Ignore widget failure
     }
+  }
+
+  /// Deactivation deadline as a calendar date (yyyy-MM-dd). Built with UTC
+  /// date arithmetic so DST transitions can't shift it by a day.
+  static String _deadlineDateString(CreditCard c) {
+    final tx = c.lastTransactionDate;
+    final d = DateTime.utc(tx.year, tx.month, tx.day + c.deactivationPeriodDays);
+    final mm = d.month.toString().padLeft(2, '0');
+    final dd = d.day.toString().padLeft(2, '0');
+    return '${d.year.toString().padLeft(4, '0')}-$mm-$dd';
   }
 }
