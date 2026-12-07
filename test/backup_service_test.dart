@@ -51,6 +51,19 @@ void main() {
     fail('Expected a BackupException');
   }
 
+  group('BackupService.canWriteToDirectory', () {
+    test('is true for a writable folder and leaves no file behind', () async {
+      expect(await BackupService.canWriteToDirectory(tempDir.path), isTrue);
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('is false for a folder that does not exist', () async {
+      final missing = '${tempDir.path}/missing';
+
+      expect(await BackupService.canWriteToDirectory(missing), isFalse);
+    });
+  });
+
   group('BackupService.decryptBackupFile', () {
     test('restores cards and settings with the right PIN', () async {
       final file = await writeBackup(validPayload, '1234');

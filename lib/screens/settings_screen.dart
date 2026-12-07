@@ -246,6 +246,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final isDefault =
             await BackupService.isDefaultDirectory(normalizedSelected);
 
+        if (!isDefault &&
+            !await BackupService.canWriteToDirectory(normalizedSelected)) {
+          if (context.mounted) {
+            showAppErrorSnackBar(
+              context,
+              title: 'Folder Not Writable',
+              message: 'CardMinder cannot save files in this folder. '
+                  'Pick a folder inside Documents or Download.',
+            );
+          }
+          return;
+        }
+
         ref.read(settingsNotifierProvider.notifier).updateSettings(
               settings.copyWith(
                   backupPath: isDefault ? '' : normalizedSelected),

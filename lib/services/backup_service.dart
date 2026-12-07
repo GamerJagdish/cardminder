@@ -138,6 +138,18 @@ class BackupService {
     return normalizePath(await getDefaultBackupDirectory());
   }
 
+  /// Returns true if the app can create files in the folder at [path].
+  static Future<bool> canWriteToDirectory(String path) async {
+    final probe = File('$path/.cardminder_write_test');
+    try {
+      await probe.writeAsString('ok', flush: true);
+      await probe.delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Encrypts all card and settings data and saves directly to the backup folder.
   static Future<BackupResult> createLocalBackup({
     required List<CreditCard> cards,
@@ -145,6 +157,19 @@ class BackupService {
     required String userPin,
   }) async {
     try {
+      final targetDirPath = await getEffectiveBackupDirectory(settings);
+      final targetDir = Directory(targetDirPath);
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+      if (!await canWriteToDirectory(targetDirPath)) {
+        return BackupResult(
+          success: false,
+          errorMessage: 'CardMinder cannot save files in $targetDirPath. '
+              'Choose another backup folder or reset to the default one.',
+        );
+      }
+
       final payload = {
         'app': 'CardMinder',
         'version': 2,
@@ -157,12 +182,6 @@ class BackupService {
       // Key derivation is slow on purpose, so keep it off the UI thread.
       final backupContent =
           await Isolate.run(() => BackupCrypto.encrypt(jsonStr, userPin));
-
-      final targetDirPath = await getEffectiveBackupDirectory(settings);
-      final targetDir = Directory(targetDirPath);
-      if (!await targetDir.exists()) {
-        await targetDir.create(recursive: true);
-      }
 
       final timeStampStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
       final fileName = 'CardMinder_Backup_$timeStampStr.cmbk';
