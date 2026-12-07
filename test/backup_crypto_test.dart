@@ -50,6 +50,23 @@ void main() {
       expect(BackupCrypto.decrypt(legacyBackup, '1234'), plainText);
     });
 
+    test('legacy backups of other sizes and characters still decrypt', () {
+      // Also made with the old CMBK_V2 code. The first fills whole AES
+      // blocks, so its padding is a full extra block.
+      const fullBlocks = '{"app":"CardMinder","n":"abcde"}';
+      const fullBlocksBackup = 'CMBK_V2:qoDgKCnkraiS8ozLo8oed+9VnyIV63vrvKBN'
+          '08rBmByJ+I4VE808s2vkqeLQauUC';
+      const unicode = '{"app":"CardMinder","version":2,"cards":[{"name":'
+          '"Café Platinum ₹ 💳","lastFourDigits":"4321",'
+          '"activityPeriodDays":180}]}';
+      const unicodeBackup = 'CMBK_V2:XCEsTuRIAlnTNVrg1fSTgD9FdfW6Aq/Ju6cf9obJ'
+          'KFaPClJ+M9tMeA89pMgolI/5keRnUHcnL454BTuWSKHDSbjN35YLdqs2sPZQNdrh6yPn'
+          'rSYrpsrdWjXXXY9tcwugyD1AULJdQXQQqd1WxoG/FpjB/vocnt2h7znAPWV+ksc=';
+
+      expect(BackupCrypto.decrypt(fullBlocksBackup, '0000'), fullBlocks);
+      expect(BackupCrypto.decrypt(unicodeBackup, '9876'), unicode);
+    });
+
     test('legacy backup with wrong PIN fails', () {
       expect(
         () => BackupCrypto.decrypt(legacyBackup, '0000'),
