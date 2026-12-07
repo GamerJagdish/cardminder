@@ -271,6 +271,7 @@ class NotificationService {
   ) async {
     await init();
     await _cancelCardReminders();
+    await _dismissOutdatedReminders(cards);
 
     final config = settings ?? SettingsStorage.load();
     if (!config.notificationsEnabled) return;
@@ -286,6 +287,24 @@ class NotificationService {
     for (final request in pending) {
       if (request.payload?.startsWith('card:') ?? false) {
         await _notificationsPlugin.cancel(id: request.id);
+      }
+    }
+  }
+
+  /// Removes reminders already shown in the tray for cards that were deleted
+  /// or no longer need one (for example a card that was just marked as used).
+  static Future<void> _dismissOutdatedReminders(List<CreditCard> cards) async {
+    final cardsById = {for (final card in cards) card.id: card};
+    final active = await _notificationsPlugin.getActiveNotifications();
+    for (final notification in active) {
+      final payload = notification.payload;
+      if (payload == null || !payload.startsWith('card:')) continue;
+
+      final card = cardsById[payload.substring('card:'.length)];
+      final stillRelevant =
+          card != null && card.daysRemaining <= _reminderDays.first;
+      if (!stillRelevant && notification.id != null) {
+        await _notificationsPlugin.cancel(id: notification.id!);
       }
     }
   }
