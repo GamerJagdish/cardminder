@@ -8,7 +8,10 @@ class AppSettings {
   final bool notify14Days;
   final bool notify7Days;
   final bool notify1Day;
-  final String backupPath; // Custom backup folder path, '' means default storage
+
+  /// Custom backup folder: a picked folder's content:// URI, or a plain path
+  /// saved by older versions. '' means the default folder.
+  final String backupPath;
   final String themePreset; // 'classic', 'gold_topo', etc.
   final bool animateBackground; // Whether animated shaders tick continuous time
   final Map<String, String> selectedVariants; // Maps parent preset id to last selected variant id

@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -32,10 +31,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
   static Future<bool> handleRestoreBackup(
       BuildContext context, WidgetRef ref, AppSettings settings) async {
-    final effectiveDir =
-        await BackupService.getEffectiveBackupDirectory(settings);
-    final file =
-        await BackupService.pickBackupFile(initialDirectory: effectiveDir);
+    final file = await BackupService.pickBackupFile();
     if (file == null) return false;
 
     if (!context.mounted) return false;
@@ -223,8 +219,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     if (context.mounted) {
-      if (result.success && result.file != null) {
-        final savedFolder = result.file!.parent.path;
+      if (result.success) {
         showAppSuccessSnackBar(
           context,
           title: result.usedDefaultFolderInstead
@@ -232,13 +227,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               : 'Backup Created Successfully',
           message: result.usedDefaultFolderInstead
               ? "Your backup folder wasn't available, so "
-                  '${result.fileName} was saved in $savedFolder'
+                  '${result.fileName} was saved in ${result.folderName}'
               : 'Saved to ${result.fileName}',
           action: SnackBarAction(
             label: 'Share',
             textColor: AppTheme.accentEmerald,
             onPressed: () => BackupService.shareBackupFile(
-              file: result.file!,
+              content: result.content!,
               fileName: result.fileName!,
             ),
           ),
@@ -259,52 +254,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     List<CreditCard> cards,
   ) async {
     try {
-      final effectiveDir =
-          await BackupService.getEffectiveBackupDirectory(settings);
-      final selectedPath = await FilePicker.getDirectoryPath(
-        dialogTitle: 'Select Backup Folder',
-        initialDirectory: effectiveDir,
-      );
+      final folder = await BackupService.pickBackupFolder();
+      if (folder == null) return;
 
-      if (selectedPath != null && selectedPath.isNotEmpty) {
-        final normalizedSelected = BackupService.normalizePath(selectedPath);
-        final isDefault =
-            await BackupService.isDefaultDirectory(normalizedSelected);
-
-        if (!isDefault &&
-            !await BackupService.canWriteToDirectory(normalizedSelected)) {
-          if (context.mounted) {
-            showAppErrorSnackBar(
-              context,
-              title: 'Folder Not Writable',
-              message: 'CardMinder cannot save files in this folder. '
-                  'Pick a folder inside Documents or Download.',
-            );
-          }
-          return;
-        }
-
-        ref.read(settingsNotifierProvider.notifier).updateSettings(
-              settings.copyWith(
-                  backupPath: isDefault ? '' : normalizedSelected),
-              cards,
-            );
-
+      if (!await BackupService.canWriteToDirectory(folder)) {
+        await BackupService.releaseFolder(folder);
         if (context.mounted) {
-          if (isDefault) {
-            showAppSuccessSnackBar(
-              context,
-              title: 'Default Folder Selected',
-              message: 'Backups will be saved to Documents/CardMinder',
-            );
-          } else {
-            showAppSuccessSnackBar(
-              context,
-              title: 'Backup Folder Updated',
-              message: normalizedSelected,
-            );
-          }
+          showAppErrorSnackBar(
+            context,
+            title: 'Folder Not Writable',
+            message: 'CardMinder cannot save files in this folder. '
+                'Pick another folder.',
+          );
         }
+        return;
+      }
+
+      final previousFolder = settings.backupPath;
+      ref.read(settingsNotifierProvider.notifier).updateSettings(
+            settings.copyWith(backupPath: folder),
+            cards,
+          );
+      if (previousFolder != folder) {
+        await BackupService.releaseFolder(previousFolder);
+      }
+
+      if (context.mounted) {
+        showAppSuccessSnackBar(
+          context,
+          title: 'Backup Folder Updated',
+          message: BackupService.describeFolder(folder),
+        );
       }
     } catch (e) {
       if (context.mounted) {

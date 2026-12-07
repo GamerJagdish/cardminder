@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'package:android_file_picker/android_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -30,10 +31,14 @@ class BackupData {
 
 class BackupResult {
   final bool success;
-  final String? filePath;
   final String? fileName;
+
+  /// Where the backup was saved, in a form the user can read.
+  final String? folderName;
+
+  /// The encrypted backup file content, kept for sharing.
+  final String? content;
   final String? errorMessage;
-  final File? file;
 
   /// True when the custom backup folder was unavailable and the backup was
   /// saved in the default folder instead.
@@ -41,10 +46,10 @@ class BackupResult {
 
   BackupResult({
     required this.success,
-    this.filePath,
     this.fileName,
+    this.folderName,
+    this.content,
     this.errorMessage,
-    this.file,
     this.usedDefaultFolderInstead = false,
   });
 }
@@ -125,16 +130,66 @@ class BackupService {
     return p;
   }
 
-  /// Returns true if the given path matches the default backup directory.
-  static Future<bool> isDefaultDirectory(String path) async {
-    if (path.trim().isEmpty) return true;
-    final defaultDir = await getDefaultBackupDirectory();
-    return normalizePath(path) == normalizePath(defaultDir);
+  /// True for a folder picked with the system folder picker, stored as a
+  /// `content://` URI. Older versions stored a plain path instead.
+  static bool isPickedFolder(String folder) => folder.startsWith('content://');
+
+  /// A readable name for a backup folder, such as "Documents/Backups".
+  static String describeFolder(String folder) {
+    if (!isPickedFolder(folder)) return folder;
+    final uri = Uri.parse(folder);
+    final segments = uri.pathSegments;
+    final treeIndex = segments.indexOf('tree');
+    if (treeIndex == -1 || treeIndex + 1 >= segments.length) return folder;
+    final treeId = segments[treeIndex + 1];
+    if (uri.host != 'com.android.externalstorage.documents') return treeId;
+
+    // Device storage ids look like "primary:Documents/Backups" for internal
+    // storage and "1A2B-3C4D:Backups" for an SD card.
+    final colon = treeId.indexOf(':');
+    final volume = colon == -1 ? treeId : treeId.substring(0, colon);
+    final path = colon == -1 ? '' : treeId.substring(colon + 1);
+    final storage = volume == 'primary' ? 'Internal storage' : 'SD card';
+    if (path.isEmpty) return storage;
+    return volume == 'primary' ? path : '$storage/$path';
+  }
+
+  /// Opens the system folder picker and returns the picked backup folder,
+  /// or null if the user cancelled. The app keeps write access to it.
+  static Future<String?> pickBackupFolder() async {
+    final uri = await FilePicker.pickDirectory(
+      dialogTitle: 'Select Backup Folder',
+      androidOptions: const FilePickerAndroidOptions(
+        safOptions: AndroidSAFOptions(
+          grant: AndroidSAFGrant.lifetime,
+          accessMode: AndroidSAFAccessMode.readWrite,
+        ),
+      ),
+    );
+    if (uri == null) return null;
+    return uri.isScheme('file') ? uri.toFilePath() : uri.toString();
+  }
+
+  /// Gives up the app's access to a picked [folder] it no longer uses.
+  /// Android limits how many folders an app can keep access to.
+  static Future<void> releaseFolder(String folder) async {
+    if (!isPickedFolder(folder)) return;
+    if (FilePickerPlatform.instance case final FilePickerAndroid picker) {
+      try {
+        await picker.releaseSAFGrant(folder);
+      } on PlatformException {
+        // The access was already gone, which is the goal anyway.
+      }
+    }
   }
 
   /// Returns the configured backup directory or fallback to default
   static Future<String> getEffectiveBackupDirectory(AppSettings settings) async {
-    if (settings.backupPath.isNotEmpty) {
+    if (isPickedFolder(settings.backupPath)) {
+      if (await canWriteToDirectory(settings.backupPath)) {
+        return settings.backupPath;
+      }
+    } else if (settings.backupPath.isNotEmpty) {
       final dir = Directory(settings.backupPath);
       if (await dir.exists()) {
         return normalizePath(settings.backupPath);
@@ -160,6 +215,17 @@ class BackupService {
 
   /// Returns true if the app can create files in the folder at [path].
   static Future<bool> canWriteToDirectory(String path) async {
+    if (isPickedFolder(path)) {
+      try {
+        final canWrite = await _channel.invokeMethod<bool>(
+          'canWriteToFolder',
+          {'uri': path},
+        );
+        return canWrite ?? false;
+      } on PlatformException {
+        return false;
+      }
+    }
     final probe = File('$path/.cardminder_write_test');
     try {
       await probe.writeAsString('ok', flush: true);
@@ -178,16 +244,16 @@ class BackupService {
   }) async {
     try {
       final targetDirPath = await getEffectiveBackupDirectory(settings);
-      final targetDir = Directory(targetDirPath);
-      if (!await targetDir.exists()) {
-        await targetDir.create(recursive: true);
-      }
-      if (!await canWriteToDirectory(targetDirPath)) {
-        return BackupResult(
-          success: false,
-          errorMessage: 'CardMinder cannot save files in $targetDirPath. '
-              'Choose another backup folder or reset to the default one.',
-        );
+      final isPicked = isPickedFolder(targetDirPath);
+      if (!isPicked) {
+        await Directory(targetDirPath).create(recursive: true);
+        if (!await canWriteToDirectory(targetDirPath)) {
+          return BackupResult(
+            success: false,
+            errorMessage: 'CardMinder cannot save files in $targetDirPath. '
+                'Choose another backup folder or reset to the default one.',
+          );
+        }
       }
 
       final payload = {
@@ -205,16 +271,27 @@ class BackupService {
 
       final timeStampStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
       final fileName = 'CardMinder_Backup_$timeStampStr.cmbk';
-      final file = File('${targetDir.path}/$fileName');
-
-      await file.writeAsString(backupContent);
+      if (isPicked) {
+        await _channel.invokeMethod<void>('writeFileToFolder', {
+          'uri': targetDirPath,
+          'fileName': fileName,
+          'content': utf8.encode(backupContent),
+        });
+      } else {
+        await File('$targetDirPath/$fileName').writeAsString(backupContent);
+      }
 
       return BackupResult(
         success: true,
-        filePath: file.path,
         fileName: fileName,
-        file: file,
+        folderName: describeFolder(targetDirPath),
+        content: backupContent,
         usedDefaultFolderInstead: isCustomFolderMissing(settings, targetDirPath),
+      );
+    } on PlatformException catch (e) {
+      return BackupResult(
+        success: false,
+        errorMessage: 'Could not save the backup: ${e.message ?? e.code}',
       );
     } catch (e) {
       return BackupResult(
@@ -224,44 +301,30 @@ class BackupService {
     }
   }
 
-  /// Shares an existing backup file
+  /// Shares a backup that was just created.
   static Future<void> shareBackupFile({
-    required File file,
+    required String content,
     required String fileName,
   }) async {
-    final xFile = XFile(file.path);
+    final xFile = XFile.fromData(
+      utf8.encode(content),
+      mimeType: 'application/octet-stream',
+    );
     await SharePlus.instance.share(
       ShareParams(
         files: [xFile],
+        // Files made from data lose their name unless it is set here.
+        fileNameOverrides: [fileName],
         subject: 'CardMinder Backup ($fileName)',
         text: 'CardMinder Backup file',
       ),
     );
   }
 
-  /// Opens the backup folder in the native Android file manager
-  static Future<bool> openBackupFolder(String folderPath) async {
-    try {
-      if (Platform.isAndroid) {
-        final res = await _channel.invokeMethod<bool>(
-          'openFolder',
-          {'path': folderPath},
-        );
-        return res ?? false;
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   /// Opens file picker to let user pick a .cmbk file. Returns the picked File or null.
-  static Future<File?> pickBackupFile({String? initialDirectory}) async {
+  static Future<File?> pickBackupFile() async {
     try {
-      final picked = await FilePicker.pickFile(
-        type: FileType.any,
-        initialDirectory: initialDirectory,
-      );
+      final picked = await FilePicker.pickFile(type: FileType.any);
 
       if (picked == null || picked.path == null) {
         return null;

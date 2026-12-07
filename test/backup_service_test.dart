@@ -166,4 +166,45 @@ void main() {
       );
     });
   });
+
+  group('Picked backup folders', () {
+    const internal = 'content://com.android.externalstorage.documents'
+        '/tree/primary%3ADocuments%2FBackups';
+    const sdCard = 'content://com.android.externalstorage.documents'
+        '/tree/1A2B-3C4D%3ACardMinder';
+    const storageRoot = 'content://com.android.externalstorage.documents'
+        '/tree/primary%3A';
+
+    test('are told apart from paths saved by older versions', () {
+      expect(BackupService.isPickedFolder(internal), isTrue);
+      expect(BackupService.isPickedFolder('/storage/emulated/0/Documents'),
+          isFalse);
+      expect(BackupService.isPickedFolder(''), isFalse);
+    });
+
+    test('get a readable name', () {
+      expect(BackupService.describeFolder(internal), 'Documents/Backups');
+      expect(BackupService.describeFolder(sdCard), 'SD card/CardMinder');
+      expect(BackupService.describeFolder(storageRoot), 'Internal storage');
+      expect(
+        BackupService.describeFolder(
+          'content://com.example.cloud/tree/My%20Backups',
+        ),
+        'My Backups',
+      );
+    });
+
+    test('plain paths are shown as they are', () {
+      expect(
+        BackupService.describeFolder('/storage/emulated/0/Documents/Old'),
+        '/storage/emulated/0/Documents/Old',
+      );
+    });
+
+    test('count as missing when backups fell back to the default folder', () {
+      final settings = AppSettings(backupPath: internal);
+      expect(BackupService.isCustomFolderMissing(settings, internal), isFalse);
+      expect(BackupService.isCustomFolderMissing(settings, '/default'), isTrue);
+    });
+  });
 }

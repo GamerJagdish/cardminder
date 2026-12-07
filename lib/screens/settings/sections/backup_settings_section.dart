@@ -82,10 +82,13 @@ class BackupSettingsSection extends StatelessWidget {
               FutureBuilder<String>(
                 future: BackupService.getEffectiveBackupDirectory(settings),
                 builder: (context, snapshot) {
-                  final pathDisplay = snapshot.data ??
+                  final folder = snapshot.data ??
                       (settings.backupPath.isNotEmpty
                           ? settings.backupPath
-                          : 'Resolving default storage...');
+                          : null);
+                  final pathDisplay = folder == null
+                      ? 'Resolving default storage...'
+                      : BackupService.describeFolder(folder);
                   final isCustom = settings.backupPath.isNotEmpty;
                   // Wait for the current lookup: while it runs, the
                   // snapshot still holds the previous folder.
@@ -187,6 +190,9 @@ class BackupSettingsSection extends StatelessWidget {
                                 tooltip: 'Reset to default folder',
                                 color: AppTheme.textMuted,
                                 onPressed: () {
+                                  BackupService.releaseFolder(
+                                    settings.backupPath,
+                                  );
                                   onUpdateSettings(
                                     settings.copyWith(backupPath: ''),
                                   );
