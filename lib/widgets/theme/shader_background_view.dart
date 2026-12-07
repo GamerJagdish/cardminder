@@ -140,11 +140,12 @@ class _ShaderBackgroundViewState extends State<ShaderBackgroundView>
     try {
       final program = await ui.FragmentProgram.fromAsset(assetPath);
       ShaderBackgroundView._programCache[assetPath] = program;
-      if (mounted) {
-        setState(() {
-          _useProgram(program);
-        });
-      }
+
+      // Another preset may have been picked while this one was loading.
+      if (!mounted || widget.preset.shaderAsset != assetPath) return;
+      setState(() {
+        _useProgram(program);
+      });
     } catch (e) {
       debugPrint('Error loading fragment shader $assetPath: $e');
     }
