@@ -17,21 +17,8 @@ import java.util.Calendar
 class CardMinderWidgetProvider : AppWidgetProvider() {
 
     companion object {
-        const val ACTION_DAILY_REFRESH = "com.gamerjagdish.cardminder.action.WIDGET_DAILY_REFRESH"
+        private const val ACTION_DAILY_REFRESH = "com.gamerjagdish.cardminder.action.WIDGET_DAILY_REFRESH"
         private const val DAILY_REFRESH_REQUEST_CODE = 4201
-
-        /** Re-renders every placed widget instance and re-arms the midnight alarm. */
-        fun refreshAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, CardMinderWidgetProvider::class.java)
-            )
-            if (ids.isEmpty()) {
-                cancelDailyRefresh(context)
-                return
-            }
-            CardMinderWidgetProvider().onUpdate(context, manager, ids)
-        }
 
         private fun dailyRefreshIntent(context: Context): PendingIntent {
             val intent = Intent(context, CardMinderWidgetProvider::class.java).apply {
@@ -50,7 +37,7 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
          * midnight so day counters roll over even when the app is never opened.
          * Re-scheduling replaces the previous alarm because the PendingIntent matches.
          */
-        fun scheduleDailyRefresh(context: Context) {
+        private fun scheduleDailyRefresh(context: Context) {
             try {
                 val alarmManager =
                     context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -76,7 +63,7 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        fun cancelDailyRefresh(context: Context) {
+        private fun cancelDailyRefresh(context: Context) {
             try {
                 val alarmManager =
                     context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -90,12 +77,22 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_DAILY_REFRESH,
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_DATE_CHANGED -> refreshAll(context)
+            Intent.ACTION_TIMEZONE_CHANGED -> refreshAll(context)
             else -> super.onReceive(context, intent)
+        }
+    }
+
+    /** Redraws every placed widget, which also re-arms the midnight alarm. */
+    private fun refreshAll(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, CardMinderWidgetProvider::class.java)
+        )
+        if (ids.isEmpty()) {
+            cancelDailyRefresh(context)
+        } else {
+            onUpdate(context, manager, ids)
         }
     }
 
@@ -117,8 +114,8 @@ class CardMinderWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateSingleWidget(context, appWidgetManager, appWidgetId)
         }
-        // Always keep the next midnight refresh armed (alarms are lost on reboot,
-        // force-stop and app updates; every update path re-arms it).
+        // Keep the next midnight refresh armed. Alarms are lost on reboot and
+        // app updates, but the system sends a widget update after both.
         scheduleDailyRefresh(context)
     }
 
