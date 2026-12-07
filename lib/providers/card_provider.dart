@@ -47,10 +47,33 @@ class CardState {
     }).toList();
 
     if (sortMode == SortMode.urgency) {
-      list.sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
+      list.sort(_byUrgency);
     }
     return list;
   }
+
+  /// Returns all cards with the card at [oldIndex] of [filteredCards] moved
+  /// to [newIndex]. Cards hidden by the search or filter keep their places.
+  List<CreditCard> moveFilteredCard(int oldIndex, int newIndex) {
+    final visible = filteredCards;
+    final reordered = List<CreditCard>.of(visible);
+    reordered.insert(newIndex, reordered.removeAt(oldIndex));
+
+    final base = List<CreditCard>.of(cards);
+    if (sortMode == SortMode.urgency) {
+      base.sort(_byUrgency);
+    }
+
+    final visibleIds = visible.map((card) => card.id).toSet();
+    var next = 0;
+    return [
+      for (final card in base)
+        visibleIds.contains(card.id) ? reordered[next++] : card,
+    ];
+  }
+
+  static int _byUrgency(CreditCard a, CreditCard b) =>
+      a.daysRemaining.compareTo(b.daysRemaining);
 
   int get totalCards => cards.length;
   int get actionRequiredCount => cards.where((c) => c.daysRemaining <= 30).length;
@@ -169,13 +192,10 @@ class CardNotifier extends Notifier<CardState> {
   /// [newIndex] comes from onReorderItem, which already accounts for the
   /// removed item, so it is used as is.
   Future<void> reorderCards(int oldIndex, int newIndex) async {
-    final currentList = List<CreditCard>.from(state.filteredCards);
-    final item = currentList.removeAt(oldIndex);
-    currentList.insert(newIndex, item);
-
-    state = state.copyWith(cards: currentList, sortMode: SortMode.custom);
-    await _storageService.saveAllCards(currentList);
-    _syncExternalServices(currentList);
+    final reordered = state.moveFilteredCard(oldIndex, newIndex);
+    state = state.copyWith(cards: reordered, sortMode: SortMode.custom);
+    await _storageService.saveAllCards(reordered);
+    _syncExternalServices(reordered);
   }
 
   void toggleSortMode() {
