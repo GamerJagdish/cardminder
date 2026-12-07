@@ -4,14 +4,26 @@ import 'package:audioplayers/audioplayers.dart';
 /// media audio playback that routes to Bluetooth headphones, wired headsets,
 /// or device speakers, respecting system media volume and mute.
 class SoundEffectService {
-  static final List<AudioPlayer> _players = [];
+  /// Players being set up or ready, shared by every caller.
+  static Future<List<AudioPlayer>>? _players;
   static int _playerIndex = 0;
-  static bool _initialized = false;
 
-  static Future<void> init() async {
-    if (_initialized) return;
-    _initialized = true;
+  /// Sets up the players ahead of the first honk.
+  static Future<void> init() => _loadPlayers();
 
+  static Future<List<AudioPlayer>> _loadPlayers() async {
+    final pending = _players ??= _createPlayers();
+    final players = await pending;
+    // Forget a failed setup so the next honk tries again.
+    if (players.isEmpty && identical(_players, pending)) {
+      _players = null;
+    }
+    return players;
+  }
+
+  /// Returns the ready players, or an empty list if setup failed.
+  static Future<List<AudioPlayer>> _createPlayers() async {
+    final players = <AudioPlayer>[];
     try {
       await AudioPlayer.global.setAudioContext(
         AudioContext(
@@ -34,20 +46,22 @@ class SoundEffectService {
 
       for (int i = 0; i < 4; i++) {
         final player = AudioPlayer();
+        players.add(player);
         await player.setPlayerMode(PlayerMode.lowLatency);
-        _players.add(player);
       }
-    } catch (_) {}
+      return players;
+    } catch (_) {
+      await _disposeAll(players);
+      return [];
+    }
   }
 
   static Future<void> playHonk() async {
-    if (!_initialized) {
-      await init();
-    }
-    if (_players.isEmpty) return;
+    final players = await _loadPlayers();
+    if (players.isEmpty) return;
 
     try {
-      final player = _players[_playerIndex % _players.length];
+      final player = players[_playerIndex % players.length];
       _playerIndex++;
       await player.stop();
       await player.play(
@@ -57,11 +71,18 @@ class SoundEffectService {
     } catch (_) {}
   }
 
-  static void dispose() {
-    for (final p in _players) {
-      p.dispose();
+  static Future<void> dispose() async {
+    final pending = _players;
+    _players = null;
+    if (pending == null) return;
+    await _disposeAll(await pending);
+  }
+
+  static Future<void> _disposeAll(List<AudioPlayer> players) async {
+    for (final player in players) {
+      try {
+        await player.dispose();
+      } catch (_) {}
     }
-    _players.clear();
-    _initialized = false;
   }
 }
